@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>คนแปลกหน้า Messenger</title>
+<meta name="claude:search" content="ห้องแชทแบบใช้ชื่อปลอม เลือกความรู้สึกและคนที่อยากเจอ แล้วระบบจับคู่ให้คุยกัน หน้าตาสไตล์โปรแกรมแชทยุคต้น 2000">
+<style>
+:root{--sky1:#3f86d8;--sky2:#bfe3ff;--win:#ece9d8;--ink:#14213d;--paper:#fff;--bar1:#0a5bd8;--bar2:#3f9bff;--go:#3c9a2e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--sky1:#07132e;--sky2:#24457a;--win:#2b2f3a;--ink:#eef2ff;--paper:#161922;--bar1:#1c2f63;--bar2:#47619c;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:16px 10px;font:15px/1.5 Tahoma,"MS Sans Serif",sans-serif;color:var(--ink);background:linear-gradient(var(--sky1),var(--sky2)) fixed}
+.win{max-width:440px;margin:auto;background:var(--win);border:3px solid var(--bar1);border-radius:10px 10px 4px 4px;box-shadow:5px 7px 0 #0005}
+.bar{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;color:#fff;font-weight:700;background:linear-gradient(var(--bar2),var(--bar1) 60%,var(--bar2));border-radius:6px 6px 0 0}
+.bar i{font-style:normal;background:#d9482b;border:1px solid #fff;border-radius:3px;padding:0 6px;font-size:12px}
+.in{padding:14px}
+h1{margin:0;font-size:24px}
+fieldset{border:1px solid #8a99b5;border-radius:6px;margin:12px 0;padding:8px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+button,input{font:inherit;color:var(--ink)}
+button{cursor:pointer;background:linear-gradient(var(--paper),var(--win));border:1px solid #003c74;border-radius:5px;padding:7px 8px;box-shadow:inset -1px -2px 3px #0002}
+button[aria-pressed=true]{background:#ffd873;color:#14213d;font-weight:700;box-shadow:inset 1px 2px 4px #0005}
+button:focus-visible,input:focus-visible{outline:3px solid #ff9d00}
+button:disabled{opacity:.5;cursor:default}
+.go{width:100%;background:linear-gradient(#6fce58,var(--go));color:#fff;font-weight:700;font-size:17px}
+input{width:100%;min-width:0;padding:7px;background:var(--paper);border:2px inset #9ab}
+small{display:block;margin-top:10px}
+[hidden]{display:none!important}
+.load{height:18px;border:2px inset #9ab;background:var(--paper);overflow:hidden;margin:14px 0}
+.load b{display:block;height:100%;width:30%;background:repeating-linear-gradient(90deg,#3c9a2e 0 10px,transparent 10px 13px);animation:s 1.6s linear infinite}
+@keyframes s{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
+#log{height:46vh;overflow:auto;background:var(--paper);border:2px inset #9ab;padding:8px;margin-bottom:6px;overflow-wrap:anywhere}
+#log p{margin:0 0 6px}
+.who{display:block;font-size:12px;opacity:.7}
+.row{display:flex;gap:5px;margin-top:6px}
+.shake{animation:k .5s 2}
+@keyframes k{25%{transform:translate(-7px,3px)}50%{transform:translate(6px,-4px)}75%{transform:translate(-4px,-2px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main class="win" id="win">
+<div class="bar"><span>💬 คนแปลกหน้า Messenger</span><i aria-hidden="true">✕</i></div>
+
+<section class="in" id="home">
+<h1>คืนนี้อยากคุยกับใคร</h1>
+<div id="qs"></div>
+<label>ตั้งชื่อปลอม (อย่าใช้ชื่อจริง)<input id="name" maxlength="24" placeholder="เช่น ~*นางฟ้าเดียวดาย*~"></label>
+<p><button class="go" id="start" disabled>กำลังเชื่อมต่อ…</button></p>
+<small id="msg" role="status"></small>
+<small>ห้ามบอกเบอร์ ที่อยู่ โรงเรียน หรือที่ทำงาน ข้อความถูกเก็บไว้ในระบบและเจ้าของเว็บอ่านได้ ถ้าไม่ไหวจริงๆ โทรสายด่วนสุขภาพจิต 1323</small>
+</section>
+
+<section class="in" id="wait" hidden>
+<h1>กำลังหาคนคุย…</h1>
+<div class="load"><b></b></div>
+<p>เปิดหน้านี้ค้างไว้นะ ต้องมีอีกคนกดหาคู่อยู่พร้อมกัน</p>
+<button id="cancel">ยกเลิก</button>
+</section>
+
+<section class="in" id="chat" hidden>
+<p id="peer" style="margin:0 0 6px"></p>
+<div id="log" aria-live="polite"></div>
+<div class="row" style="flex-wrap:wrap" id="emo"></div>
+<div class="row"><input id="text" maxlength="300" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ"><button id="send">ส่ง</button></div>
+<div class="row"><button id="nudge">📳 สะกิด</button><button id="next">หาคนใหม่</button><button id="report">รายงาน</button><button id="leave">ออกจากห้อง</button></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const Q=[["mood","ตอนนี้รู้สึกยังไง",["😔 เหงาๆ","😑 เบื่อ","😵 เครียด","😄 อารมณ์ดี"]],
+["want","อยากเจอคนแบบไหน",["👂 รับฟังเก่ง","🤣 คุยฮาๆ","🌙 คุยลึกๆ","🎲 ใครก็ได้"]],
+["topic","อยากคุยเรื่องอะไร",["🎵 เพลง/หนัง","🎮 เกม","💔 ชีวิต/ความรัก","🍜 เรื่อยเปื่อย"]]];
+const pick={},btn=$("start");
+for(const [k,label,opts] of Q){
+  const f=document.createElement("fieldset");
+  f.innerHTML="<legend>"+label+"</legend><div class=opts></div>";
+  for(const o of opts){
+    const b=document.createElement("button");b.textContent=o;b.setAttribute("aria-pressed","false");
+    b.onclick=()=>{pick[k]=o;[...b.parentNode.children].forEach(x=>x.setAttribute("aria-pressed",x===b))};
+    f.lastChild.append(b);
+  }
+  $("qs").append(f);
+}
+const API="https://lcuozbwuvmljxeczfbyv.supabase.co/rest/v1/rpc/sync",KEY="sb_publishable__kgK6KaadoWO7BphduvZyg_hnGjUaUE";
+const token=crypto.randomUUID();
+let on=false,info,timer,queue=Promise.resolve(),room,seenNudge=0,shown="";
+const view=v=>["home","wait","chat"].forEach(x=>$(x).hidden=x!==v);
+function call(action,data){
+  return queue=queue.then(async()=>{
+    if(!on&&action!=="leave")return;
+    const res=await fetch(API,{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify({p_token:token,p_action:action,p:data||{}})});
+    if(!res.ok)throw 0;
+    const s=await res.json();if(on)render(s);return true;
+  }).catch(()=>{$("peer").textContent=$("msg").textContent="เชื่อมต่อมีปัญหา กำลังลองใหม่";return false});
+}
+function render(s){
+  if(s.state!=="chat"){view(s.state);if(s.state==="home")on=false;return}
+  view("chat");
+  if(room!==s.room){room=s.room;seenNudge=0;shown="";$("log").textContent=""}
+  const p=s.peer,live=p&&p.online;
+  $("peer").textContent=live?"🟢 คุยกับ "+p.name+" ("+p.mood+" · "+p.topic+")":"⚪ อีกฝ่ายออกจากห้องแล้ว";
+  $("send").disabled=$("nudge").disabled=!live;
+  $("report").disabled=!p;
+  const key=JSON.stringify(s.msgs);
+  if(key!==shown){
+    shown=key;const log=$("log");log.textContent="";
+    for(const m of s.msgs){
+      const el=document.createElement("p"),w=document.createElement("span");
+      w.className="who";w.textContent=(m.me?info.name:p?p.name:"อีกฝ่าย")+" พูดว่า:";el.append(w,m.x);log.append(el);
+    }
+    log.scrollTop=log.scrollHeight;
+  }
+  if(p&&p.nudge>seenNudge){seenNudge=p.nudge;shake()}
+}
+function shake(){const w=$("win");w.classList.remove("shake");void w.offsetWidth;w.classList.add("shake")}
+function loop(){clearTimeout(timer);timer=setTimeout(async()=>{if(on){await call("poll");loop()}},2000)}
+btn.disabled=false;btn.textContent="หาคนคุยเลย";
+btn.onclick=async()=>{
+  const name=$("name").value.trim();
+  if(!pick.mood||!pick.want||!pick.topic||!name){$("msg").textContent="เลือกให้ครบ 3 ข้อ แล้วตั้งชื่อปลอมก่อนนะ";return}
+  $("msg").textContent="";info={...pick,name};on=true;btn.disabled=true;
+  if(await call("join",info))loop();else on=false;
+  btn.disabled=false;
+};
+function quit(){on=false;clearTimeout(timer);view("home");call("leave")}
+$("cancel").onclick=$("leave").onclick=quit;
+$("next").onclick=()=>call("next");
+$("report").onclick=()=>{
+  const b=$("report");
+  if(b.textContent==="รายงาน"){b.textContent="กดอีกครั้งเพื่อยืนยัน";setTimeout(()=>b.textContent="รายงาน",4000);return}
+  b.textContent="รายงาน";call("report");
+};
+async function send(){
+  const x=$("text").value.trim();if(!x||$("send").disabled)return;
+  $("text").value="";
+  if(!await call("send",{text:x}))$("text").value=x;
+}
+$("send").onclick=send;
+$("text").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)send()};
+$("nudge").onclick=()=>{call("nudge");shake()};
+for(const e of [":)","55555","T_T",":P","<3"]){const b=document.createElement("button");b.textContent=e;b.onclick=()=>{$("text").value+=e;$("text").focus()};$("emo").append(b)}
+addEventListener("pagehide",()=>{if(on)fetch(API,{method:"POST",keepalive:true,headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify({p_token:token,p_action:"leave"})})});
+</script>
+</body>
+</html>
