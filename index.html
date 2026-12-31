@@ -33,6 +33,8 @@ small{display:block;margin-top:10px}
 #log p{margin:0 0 6px}
 .who{display:block;font-size:12px;opacity:.7}
 .row{display:flex;gap:5px;margin-top:6px}
+/* มือถือ: ย่อกล่องแชทตอนเล่นเกม จะได้เห็นทั้งแชทและเกมในจอเดียว */
+.gaming #log{height:24vh}
 .shake{animation:k .5s 2}
 @keyframes k{25%{transform:translate(-7px,3px)}50%{transform:translate(6px,-4px)}75%{transform:translate(-4px,-2px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
@@ -45,17 +47,16 @@ small{display:block;margin-top:10px}
 /* เกมเป่ายิ้งฉุบ */
 #game,#xo{margin:6px 0;padding:6px 8px 8px}
 #game p,#xo p{margin:0 0 6px}
-/* XO หมากหาย */
-#board{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;width:min(100%,228px);margin:0 auto}
-#board button{aspect-ratio:1;padding:12%;background:var(--paper);border:2px inset #9ab;border-radius:0;box-shadow:none;opacity:1}
-#board svg{display:block;width:100%;height:100%;shape-rendering:crispEdges}
+/* XO: กำหนดขนาดช่องตายตัว เพราะ Safari คำนวณ aspect-ratio ของปุ่มที่มีรูปข้างในเพี้ยน */
+#xo{--c:66px}
+#board{display:grid;grid-template:repeat(3,var(--c))/repeat(3,var(--c));gap:5px;justify-content:center}
+#board button{width:var(--c);height:var(--c);padding:0;overflow:hidden;background:var(--paper);border:2px inset #9ab;border-radius:0;box-shadow:none;opacity:1}
+#board svg{display:block;width:calc(var(--c)*.68);height:calc(var(--c)*.68);margin:auto;shape-rendering:crispEdges}
 #board .new svg{animation:pop .25s steps(3)}
-#board .old svg{animation:fade .8s steps(2) infinite}
 #board .hit{background:#ffe88a;animation:hit .4s steps(1) 5}
 #xo.mine #board button:enabled:hover{background:#fff3c4}
-@keyframes fade{from{opacity:.6}to{opacity:.12}}
 @keyframes hit{50%{background:#ff9d5c}}
-#clock{height:12px;margin:6px auto;width:min(100%,228px);border:2px inset #9ab;background:var(--paper)}
+#clock{height:12px;margin:6px auto;width:calc(var(--c)*3 + 10px);border:2px inset #9ab;background:var(--paper)}
 #clock b{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,#3c9a2e 0 8px,transparent 8px 10px)}
 #clock.hurry b{background:repeating-linear-gradient(90deg,#e0402f 0 8px,transparent 8px 10px)}
 #xoscore{margin:6px 0 0!important;font-size:12px}
@@ -104,7 +105,7 @@ small{display:block;margin-top:10px}
   .who,#score,#typing{font-size:15px}
   #typing{height:22px;margin:0}
   #moves svg{width:52px;height:52px}
-  #board,#clock{width:min(100%,270px)}
+  #xo{--c:72px}
   #xoscore{font-size:15px}
   .win[data-view=chat]{max-width:960px;display:flex;flex-direction:column;
     height:calc(100vh - 48px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
@@ -156,7 +157,7 @@ small{display:block;margin-top:10px}
 <p id="score"></p>
 </fieldset>
 <fieldset id="xo" hidden>
-<legend>XO หมากหาย</legend>
+<legend>XO</legend>
 <p id="xomsg" role="status"></p>
 <div id="board"></div>
 <div id="clock"><b></b></div>
@@ -418,7 +419,7 @@ for(const [k,[label]] of Object.entries(MOVES)){
 function openGame(open){
   const log=$("log"),end=log.scrollHeight-log.scrollTop-log.clientHeight<40;
   if(open)openXo(false);
-  $("game").hidden=!open;if(end)log.scrollTop=log.scrollHeight;
+  $("game").hidden=!open;$("win").classList.toggle("gaming",open||!$("xo").hidden);if(end)log.scrollTop=log.scrollHeight;
   $("play").setAttribute("aria-expanded",open)}
 function clearFx(){clearTimeout(fxTimer);document.getElementById("fx")?.remove()}
 function showFx(l,me=icon(l.me),peer=icon(l.peer),note){
@@ -456,14 +457,16 @@ function drawGame(live){
 }
 $("play").onclick=()=>openGame($("game").hidden);
 
-/* ===== XO หมากหาย: มีหมากได้คนละ 3 ตัว วางตัวที่ 4 แล้วตัวเก่าสุดหาย ===== */
+/* ===== XO ===== */
 const MARK={
   X:pixels(["............",".rr......rr.",".rrr....rrr.","..rrr..rrr..","...rrrrrr...","....rrrr....","....rrrr....","...rrrrrr...","..rrr..rrr..",".rrr....rrr.",".rr......rr.","............"],c=>INK[c]),
   O:pixels(["............","...bbbbbb...","..bbbbbbbb..",".bbb....bbb.",".bb......bb.",".bb......bb.",".bb......bb.",".bb......bb.",".bbb....bbb.","..bbbbbbbb..","...bbbbbb...","............"],c=>INK[c])
 };
 const CHEER=["เก่งเกินไปแล้ว","แบบนี้ต้องฉลอง","อีกฝ่ายไปไม่เป็นเลย","เซียน XO ตัวจริง"],SIGH=["ขออีกตาเถอะ","เมื่อกี้มือลั่น","แค่ออมมือให้หรอก","เอาคืนได้ ตาหน้า"];
+const EVEN=["สูสีเกินไปแล้ว","ไม่มีใครยอมใคร","ต้องมีตาตัดสิน"];
+const full=g=>g.mine.length+g.peer.length===9;
 const some=a=>a[Math.floor(Math.random()*a.length)];
-let xoAsked="",xoDone=0,xoStreak=0,xoSeen="",xoEnd=0,xoBusy=false,xoHurry=0,xoLive=false;
+let xoAsked="",xoDone=0,xoStreak=0,xoDraws=0,xoSeen="",xoEnd=0,xoBusy=false,xoHurry=0,xoLive=false;
 const cells=[...Array(9)].map((_,i)=>{
   const b=document.createElement("button");b.onclick=()=>doXo("move",{round:xo.round,cell:i});$("board").append(b);return b;
 });
@@ -477,9 +480,10 @@ function openXo(open){
   const log=$("log"),end=log.scrollHeight-log.scrollTop-log.clientHeight<40;
   if(open)openGame(false);
   $("xo").hidden=!open;$("playxo").setAttribute("aria-expanded",open);
+  $("win").classList.toggle("gaming",open||!$("game").hidden);
   if(end)log.scrollTop=log.scrollHeight;
 }
-function resetXo(){xo=null;xoAsked="";xoDone=0;xoStreak=0;xoSeen="";openXo(false)}
+function resetXo(){xo=null;xoAsked="";xoDone=0;xoStreak=0;xoDraws=0;xoSeen="";openXo(false)}
 function renderXo(g,live){
   const was=xo;xo=g||null;xoLive=live;$("playxo").hidden=!g;
   if(!g)return $("xo").hidden||openXo(false);
@@ -498,11 +502,13 @@ function renderXo(g,live){
     if(g.myTurn&&!was.myTurn)alertTab("ตาคุณเดิน XO แล้ว");
   }
   xoSeen=now;
-  if(g.won!=null&&g.round>xoDone){
-    xoDone=g.round;xoStreak=g.won?xoStreak+1:0;
+  // ไม่มีผู้ชนะแต่กระดานเต็ม = เสมอ
+  const result=g.won!=null?(g.won?"win":"lose"):full(g)?"draw":"";
+  if(result&&g.round>xoDone){
+    xoDone=g.round;xoStreak=g.won?xoStreak+1:0;if(result==="draw")xoDraws++;
     const other=g.sym==="X"?"O":"X";
-    showFx({result:g.won?"win":"lose"},MARK[g.sym],MARK[other],g.won?(xoStreak>1?"ชนะรวด "+xoStreak+" ตา!":some(CHEER)):some(SIGH));
-    play(g.won?"win":"lose");alertTab("จบเกม XO แล้ว");
+    showFx({result},MARK[g.sym],MARK[other],result==="draw"?some(EVEN):g.won?(xoStreak>1?"ชนะรวด "+xoStreak+" ตา!":some(CHEER)):some(SIGH));
+    play(result);alertTab("จบเกม XO แล้ว");
   }
   drawXo();
 }
@@ -513,25 +519,23 @@ function drawXo(){
   cells.forEach((b,i)=>{
     const m=g.mine.indexOf(i),p=g.peer.indexOf(i),who=m>=0?g.sym:p>=0?other:"";
     if((b.dataset.who||"")!==who){b.dataset.who=who;b.innerHTML=who?MARK[who]:"";b.classList.toggle("new",!!who)}
-    // ตัวที่กำลังจะหายเมื่อคนที่ถึงตาวางหมากตัวต่อไป
-    const old=playing&&(g.myTurn?g.mine.length===3&&m===0:g.peer.length===3&&p===0);
-    b.classList.toggle("old",old);b.classList.toggle("hit",!!g.line&&g.line.includes(i));
+    b.classList.toggle("hit",!!g.line&&g.line.includes(i));
     b.disabled=!(can&&g.myTurn&&!who);
-    b.setAttribute("aria-label","ช่อง "+(i+1)+" "+(who?(m>=0?"หมากคุณ":"หมากอีกฝ่าย")+(old?" กำลังจะหาย":""):"ว่าง"));
+    b.setAttribute("aria-label","ช่อง "+(i+1)+" "+(who?(m>=0?"หมากคุณ":"หมากอีกฝ่าย"):"ว่าง"));
   });
   const luck=g.auto?(g.myTurn?"อีกฝ่ายหมดเวลา ระบบสุ่มวางให้ ":"คุณหมดเวลา ระบบสุ่มวางให้ "):"";
   const text=!xoLive?"อีกฝ่ายออกจากห้องแล้ว":!g.ready?"อีกฝ่ายยังเล่นไม่ได้ อาจกำลังเชื่อมต่อหรือใช้เว็บรุ่นเก่า"
     :g.status==="invite"?(g.byMe?"ส่งคำท้าแล้ว รออีกฝ่ายรับ...":"อีกฝ่ายท้าคุณเล่น XO! รับคำท้าไหม")
-    :playing?luck+(g.myTurn?(g.mine.length===3?"ตาคุณ! หมากที่กะพริบจะหาย":"ตาคุณ! คุณคือ "+g.sym):"ตาอีกฝ่าย...")
-    :g.status==="over"?(g.won?"คุณชนะ! ":"คุณแพ้ ")+"เล่นอีกตาไหม"
-    :"เรียง 3 ตัวให้ได้ก่อน มีหมากได้คนละ 3 ตัว วางตัวที่ 4 แล้วตัวเก่าสุดจะหายไป";
+    :playing?luck+(g.myTurn?"ตาคุณ! คุณคือ "+g.sym:"ตาอีกฝ่าย...")
+    :g.status==="over"?(g.won?"คุณชนะ! ":g.won==null?"เสมอ! ":"คุณแพ้ ")+"เล่นอีกตาไหม"
+    :"เรียง 3 ตัวให้ได้ก่อนชนะ มีเวลาคิดตาละ "+g.secs+" วินาที";
   if($("xomsg").textContent!==text)$("xomsg").textContent=text;
   const go=$("xogo"),no=$("xono"),asked=g.status==="invite";
   $("xobtns").hidden=playing;
   go.hidden=asked&&g.byMe;go.textContent=asked?"รับคำท้า":g.status==="over"?"เล่นอีกตา":"ท้าเลย";
   no.hidden=!asked;no.textContent=g.byMe?"ยกเลิกคำท้า":"ไว้ก่อน";
   go.disabled=no.disabled=!can;
-  $("xoscore").textContent="ชนะ "+g.win+" / แพ้ "+g.lose+(xoStreak>1?" / ชนะรวด "+xoStreak+" ตา":"");
+  $("xoscore").textContent="ชนะ "+g.win+" / แพ้ "+g.lose+" / เสมอ "+xoDraws+(xoStreak>1?" / ชนะรวด "+xoStreak+" ตา":"");
   $("clock").hidden=!playing;tickXo();
 }
 function tickXo(){
