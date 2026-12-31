@@ -44,6 +44,9 @@ small{display:block;margin-top:10px}
 #moves{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 #moves svg{display:block;width:36px;height:36px;margin:0 auto 2px;shape-rendering:crispEdges}
 #score{margin:6px 0 0;font-size:12px}
+.bar span{flex:1}
+.bar button{padding:0 7px;font-size:12px;font-weight:400;border-radius:3px}
+#typing{height:18px;margin:-2px 0 4px;font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* เอฟเฟกต์ผลเกม */
 #fx{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:9;display:flex;align-items:center;justify-content:center}
 #fx .box{position:relative;min-width:250px;padding:14px 18px;text-align:center;color:#14213d;background:#ffe88a;border:3px solid #14213d;box-shadow:inset 3px 3px 0 #fff9,inset -3px -3px 0 #0003,6px 6px 0 #0006;animation:pop .35s steps(4)}
@@ -66,7 +69,7 @@ small{display:block;margin-top:10px}
 </head>
 <body>
 <main class="win" id="win">
-<div class="bar"><span>คนแปลกหน้า Messenger</span><i aria-hidden="true">X</i></div>
+<div class="bar"><span>คนแปลกหน้า Messenger</span><button id="mute"></button><i aria-hidden="true">X</i></div>
 
 <section class="in" id="home">
 <h1>คืนนี้อยากคุยกับใคร</h1>
@@ -87,6 +90,7 @@ small{display:block;margin-top:10px}
 <section class="in" id="chat" hidden>
 <p style="margin:0 0 6px"><span class="dot" id="dot" aria-hidden="true"></span><span id="peer"></span></p>
 <div id="log" aria-live="polite"></div>
+<p id="typing"></p>
 <fieldset id="game" hidden>
 <legend>เป่ายิ้งฉุบ</legend>
 <p id="gmsg" role="status"></p>
@@ -142,11 +146,65 @@ for(const [k,label,opts] of Q){
   $("qs").append(f);
 }
 const RPC="https://lcuozbwuvmljxeczfbyv.supabase.co/rest/v1/rpc/",KEY="sb_publishable__kgK6KaadoWO7BphduvZyg_hnGjUaUE";
+/* ===== เสียง (สังเคราะห์เอง ไม่ได้ใช้ไฟล์ของ MSN) ===== */
+// แต่ละโน้ต: [ความถี่ Hz, เริ่มวินาทีที่, ยาวกี่วินาที, รูปคลื่น]
+const SOUNDS={
+  msg:[[784,0,.12],[1047,.1,.25]],
+  match:[[523,0,.14],[659,.12,.14],[784,.24,.14],[1047,.36,.35]],
+  nudge:[[110,0,.09,"square"],[90,.1,.09,"square"],[110,.2,.09,"square"],[90,.3,.09,"square"],[110,.4,.14,"square"]],
+  invite:[[659,0,.1],[659,.14,.1],[880,.28,.2]],
+  win:[[523,0,.1,"square"],[659,.1,.1,"square"],[784,.2,.1,"square"],[1047,.3,.16,"square"],[784,.46,.08,"square"],[1047,.54,.35,"square"]],
+  lose:[[392,0,.2,"triangle"],[370,.2,.2,"triangle"],[349,.4,.2,"triangle"],[330,.6,.5,"triangle"]],
+  draw:[[440,0,.14,"triangle"],[440,.2,.2,"triangle"]]
+};
+let audio,muted=false;
+try{muted=localStorage.getItem("muted")==="1"}catch{}
+// เบราว์เซอร์ยอมให้มีเสียงหลังผู้ใช้แตะหน้าจอเท่านั้น
+function wakeAudio(){
+  try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();if(audio.state!=="running")audio.resume().catch(()=>{})}catch{}
+}
+for(const e of ["pointerup","keydown"])addEventListener(e,wakeAudio);
+async function play(name){
+  if(muted||!audio)return;
+  const asked=Date.now();
+  try{
+    if(audio.state!=="running")await audio.resume();
+    if(Date.now()-asked>1000)return; // เพิ่งกลับมามีเสียงได้ ไม่ต้องเล่นของเก่า
+    for(const [freq,at,len,type] of SOUNDS[name]){
+      const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+at,v=type==="square"?.05:.16;
+      o.type=type||"sine";o.frequency.value=freq;
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+len);
+      o.connect(g).connect(audio.destination);o.start(t);o.stop(t+len+.02);
+    }
+  }catch{}
+}
+function drawMute(){$("mute").textContent="เสียง: "+(muted?"ปิด":"เปิด")}
+$("mute").onclick=()=>{
+  muted=!muted;drawMute();
+  try{localStorage.setItem("muted",muted?"1":"0")}catch{}
+  wakeAudio();play("msg");
+};
+drawMute();
+
+/* ===== แจ้งเตือนบนแท็บ ===== */
+const TITLE=document.title;
+let blink,unread=0;
+const away=()=>document.hidden||!document.hasFocus();
+function alertTab(text,count=0){
+  if(!away())return;
+  unread+=count;clearInterval(blink);
+  const names=["*** "+text+" ***",(unread?"("+unread+") ":"")+TITLE];let n=0;
+  document.title=names[0];
+  blink=setInterval(()=>document.title=names[++n%2],1000);
+}
+function calmTab(){if(away())return;clearInterval(blink);unread=0;document.title=TITLE}
+addEventListener("focus",calmTab);document.addEventListener("visibilitychange",calmTab);
+
 // sync3 = sync2 + เกม ถ้ายังไม่ได้รัน sql/001_sync3_rps.sql จะถอยไปใช้ sync2 และซ่อนเกม
 let fn="sync3";
 const post=(body,extra)=>fetch(RPC+fn,{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify(body),...extra});
 const token=crypto.randomUUID();
-let on=false,info,timer,queue=Promise.resolve(),room,seenNudge=0,shown="";
+let on=false,info,seenMsgs=[],queue=Promise.resolve(),room,seenNudge=0,shown="";
 const view=v=>["home","wait","chat"].forEach(x=>$(x).hidden=x!==v);
 function call(action,data){
   return queue=queue.then(async()=>{
@@ -161,12 +219,13 @@ function call(action,data){
 function render(s){
   if(s.state!=="chat"){view(s.state);if(s.state==="home")on=false;return}
   view("chat");
-  if(room!==s.room){room=s.room;seenNudge=0;shown="";$("log").textContent="";resetGame()}
+  if(room!==s.room){room=s.room;seenNudge=0;shown="";seenMsgs=[];$("log").textContent="";resetGame();play("match");alertTab("เจอคู่แล้ว!")}
   const p=s.peer,live=p&&p.online;
   $("peer").textContent=live?"คุยกับ "+clean(p.name)+" ("+clean(plain(p.mood))+" · "+clean(plain(p.topic))+")":"อีกฝ่ายออกจากห้องแล้ว";
   $("dot").classList.toggle("on",!!live);
   $("send").disabled=$("nudge").disabled=!live;
   $("report").disabled=!p;
+  $("typing").textContent=live&&p.typing?clean(p.name)+" กำลังพิมพ์ข้อความ...":"";
   const key=JSON.stringify(s.msgs);
   if(key!==shown){
     shown=key;const log=$("log");log.textContent="";
@@ -175,12 +234,30 @@ function render(s){
       w.className="who";w.textContent=clean(m.me?info.name:p?p.name:"อีกฝ่าย")+" พูดว่า:";el.append(w,clean(m.x));log.append(el);
     }
     log.scrollTop=log.scrollHeight;
+    const got=freshMsgs(seenMsgs,s.msgs).filter(m=>!m.me).length;seenMsgs=s.msgs;
+    if(got){play("msg");alertTab("มีข้อความใหม่",got)}
   }
-  if(p&&p.nudge>seenNudge){seenNudge=p.nudge;shake()}
+  if(p&&p.nudge>seenNudge){seenNudge=p.nudge;shake();play("nudge");alertTab("มีคนสะกิดคุณ")}
   renderGame(s.game,live);
 }
 function shake(){const w=$("win");w.classList.remove("shake");void w.offsetWidth;w.classList.add("shake")}
-function loop(){clearTimeout(timer);timer=setTimeout(async()=>{if(on){await call("poll");loop()}},2000)}
+// เซิร์ฟเวอร์ส่งมาแค่ 50 ข้อความล่าสุด จึงต้องหาว่าของเก่าเลื่อนไปกี่ข้อความ
+function freshMsgs(old,now){
+  const k=m=>JSON.stringify(m);
+  for(let d=0;d<old.length;d++){
+    const keep=old.slice(d);
+    if(keep.length<=now.length&&keep.every((m,i)=>k(m)===k(now[i])))return now.slice(keep.length);
+  }
+  return now;
+}
+// จับเวลาใน Worker เพราะเบราว์เซอร์หน่วงตัวจับเวลาของแท็บที่ซ่อนอยู่ จนอีกฝ่ายเห็นว่าเราหลุด
+let tickId=0,clock;
+const tick=async id=>{if(id===tickId&&on){await call("poll");if(id===tickId)loop()}};
+try{
+  clock=new Worker(URL.createObjectURL(new Blob(["onmessage=e=>setTimeout(()=>postMessage(e.data),2000)"],{type:"text/javascript"})));
+  clock.onmessage=e=>tick(e.data);clock.onerror=()=>{clock=null;if(on)loop()};
+}catch{clock=null}
+function loop(){const id=++tickId;if(clock)clock.postMessage(id);else setTimeout(()=>tick(id),2000)}
 btn.disabled=false;btn.textContent="หาคนคุยเลย";
 btn.onclick=async()=>{
   const name=$("name").value.trim();
@@ -189,7 +266,7 @@ btn.onclick=async()=>{
   if(await call("join",info))loop();else on=false;
   btn.disabled=false;
 };
-function quit(){on=false;clearTimeout(timer);view("home");call("leave")}
+function quit(){on=false;tickId++;view("home");call("leave")}
 $("cancel").onclick=$("leave").onclick=quit;
 $("next").onclick=()=>call("next");
 $("report").onclick=()=>{
@@ -204,7 +281,11 @@ async function send(){
 }
 $("send").onclick=send;
 $("text").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)send()};
-$("nudge").onclick=()=>{call("nudge");shake()};
+$("nudge").onclick=()=>{call("nudge");shake();play("nudge")};
+let typedAt=0;
+$("text").oninput=()=>{ // บอกอีกฝ่ายว่ากำลังพิมพ์ ไม่เกินทุก 2.5 วินาที (เซิร์ฟเวอร์จำไว้ 4 วินาที)
+  if($("text").value.trim()&&!$("send").disabled&&Date.now()-typedAt>2500){typedAt=Date.now();call("typing")}
+};
 for(const e of [":)","55555","T_T",":P","<3"]){const b=document.createElement("button");b.textContent=e;b.onclick=()=>{$("text").value+=e;$("text").focus()};$("emo").append(b)}
 
 /* ===== เกมเป่ายิ้งฉุบ ===== */
@@ -251,9 +332,9 @@ function renderGame(g,live){
   game=g||null;$("play").hidden=!g;
   if(!g)return openGame(false);
   // อีกฝ่ายออกก่อน = คำชวน เปิดหน้าต่างเกมให้รอบละครั้ง ถ้าผู้ใช้ปิดเองจะไม่เด้งซ้ำ
-  if(live&&g.peerMoved&&called<g.round){called=g.round;openGame(true)}
+  if(live&&g.peerMoved&&called<g.round){called=g.round;openGame(true);play("invite");alertTab("อีกฝ่ายชวนเป่ายิ้งฉุบ")}
   drawGame(live);
-  if(g.last&&g.last.round>fxRound){fxRound=g.last.round;showFx(g.last)}
+  if(g.last&&g.last.round>fxRound){fxRound=g.last.round;showFx(g.last);play(g.last.result);alertTab("ผลเป่ายิ้งฉุบออกแล้ว")}
 }
 function drawGame(live){
   const g=game;if(!g)return;
