@@ -65,6 +65,39 @@ small{display:block;margin-top:10px}
 @keyframes blink{50%{color:#1a7a1a}}
 @keyframes fall{to{transform:translateY(110vh)}}
 @media(prefers-reduced-motion:reduce){#fx i{display:none}}
+/* iPad และคอม: ขยายหน้าต่างตามจอ (มือถือใช้แบบเดิมด้านบน) */
+@media(min-width:700px) and (min-height:600px){
+  body{display:flex;padding:24px;font-size:18px}
+  .win{width:100%;max-width:760px}
+  .bar{padding:10px 14px;font-size:19px}
+  .bar button,.bar i{font-size:15px;padding:2px 10px}
+  .in{padding:20px}
+  h1{font-size:32px}
+  button,input{padding:11px 14px}
+  .go{font-size:21px}
+  fieldset{padding:12px;margin:16px 0}
+  #qs .opts{grid-template-columns:repeat(4,1fr);gap:10px}
+  .row{gap:10px;margin-top:10px}
+  .row:last-child button{flex:1 1 auto}
+  .who,#score,#typing{font-size:15px}
+  #typing{height:22px;margin:0}
+  #moves svg{width:52px;height:52px}
+  .win[data-view=chat]{max-width:960px;display:flex;flex-direction:column;
+    height:calc(100vh - 48px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+    height:calc(100dvh - 48px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+  .win[data-view=chat] #chat{flex:1;min-height:0;display:flex;flex-direction:column}
+  .win[data-view=chat] #log{flex:1;min-height:0;height:auto;padding:14px}
+  #fx .box{min-width:380px;padding:24px}
+  #fx b{font-size:52px}
+  #fx svg{width:110px;height:110px}
+}
+/* จอกว้าง: เกมอยู่ข้างแชท ไม่เบียดกล่องข้อความ */
+@media(min-width:1000px) and (min-height:600px){
+  .win[data-view=chat] #chat{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) repeat(4,auto);column-gap:16px}
+  .win[data-view=chat] #chat>*{grid-column:1}
+  .win[data-view=chat] #chat>#game{grid-column:2;grid-row:1/-1;width:250px;margin:0;align-self:start}
+  #moves{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
@@ -189,7 +222,9 @@ drawMute();
 /* ===== แจ้งเตือนบนแท็บ ===== */
 const TITLE=document.title;
 let blink,unread=0;
-const away=()=>document.hidden||!document.hasFocus();
+// เบราว์เซอร์ในแอปบนมือถือบอก hasFocus ผิด จึงเชื่อค่านี้เฉพาะเครื่องที่ใช้เมาส์
+const mouse=matchMedia("(hover:hover) and (pointer:fine)").matches;
+const away=()=>document.hidden||mouse&&!document.hasFocus();
 function alertTab(text,count=0){
   if(!away())return;
   unread+=count;clearInterval(blink);
@@ -205,7 +240,7 @@ let fn="sync3";
 const post=(body,extra)=>fetch(RPC+fn,{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify(body),...extra});
 const token=crypto.randomUUID();
 let on=false,info,seenMsgs=[],queue=Promise.resolve(),room,seenNudge=0,shown="";
-const view=v=>["home","wait","chat"].forEach(x=>$(x).hidden=x!==v);
+const view=v=>{$("win").dataset.view=v;["home","wait","chat"].forEach(x=>$(x).hidden=x!==v)};
 function call(action,data){
   return queue=queue.then(async()=>{
     if(!on&&action!=="leave")return;
@@ -312,7 +347,10 @@ for(const [k,[label]] of Object.entries(MOVES)){
   };
   $("moves").append(b);
 }
-function openGame(open){$("game").hidden=!open;$("play").setAttribute("aria-expanded",open)}
+function openGame(open){
+  const log=$("log"),end=log.scrollHeight-log.scrollTop-log.clientHeight<40;
+  $("game").hidden=!open;if(end)log.scrollTop=log.scrollHeight;
+  $("play").setAttribute("aria-expanded",open)}
 function clearFx(){clearTimeout(fxTimer);document.getElementById("fx")?.remove()}
 function showFx(l){
   clearFx();
