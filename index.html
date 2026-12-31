@@ -38,6 +38,10 @@ small{display:block;margin-top:10px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 .dot{display:inline-block;width:10px;height:10px;margin-right:5px;border:1px solid #0006;border-radius:50%;background:#b8b8b8}
 .dot.on{background:#4fce32}
+/* ตัวเลือกหน้าแรก */
+#qs button{display:flex;align-items:center;gap:8px;text-align:left;line-height:1.3}
+#qs svg{flex:none;width:30px;height:30px;shape-rendering:crispEdges}
+#quick{width:100%;margin-top:10px;font-weight:700}
 /* เกมเป่ายิ้งฉุบ */
 #game{margin:6px 0;padding:6px 8px 8px}
 #game p{margin:0 0 6px}
@@ -77,6 +81,8 @@ small{display:block;margin-top:10px}
   .go{font-size:21px}
   fieldset{padding:12px;margin:16px 0}
   #qs .opts{grid-template-columns:repeat(4,1fr);gap:10px}
+  #qs button{flex-direction:column;text-align:center;padding:12px 6px}
+  #qs svg{width:48px;height:48px}
   .row{gap:10px;margin-top:10px}
   .row:last-child button{flex:1 1 auto}
   .who,#score,#typing{font-size:15px}
@@ -106,6 +112,7 @@ small{display:block;margin-top:10px}
 
 <section class="in" id="home">
 <h1>คืนนี้อยากคุยกับใคร</h1>
+<button id="quick">ใครก็ได้ จับคู่เลย</button>
 <div id="qs"></div>
 <label>ตั้งชื่อปลอม (อย่าใช้ชื่อจริง)<input id="name" maxlength="24" placeholder="เช่น ~*นางฟ้าเดียวดาย*~"></label>
 <p><button class="go" id="start" disabled>กำลังเชื่อมต่อ…</button></p>
@@ -116,7 +123,7 @@ small{display:block;margin-top:10px}
 <section class="in" id="wait" hidden>
 <h1>กำลังหาคนคุย…</h1>
 <div class="load"><b></b></div>
-<p>เปิดหน้านี้ค้างไว้นะ ต้องมีอีกคนกดหาคู่อยู่พร้อมกัน</p>
+<p>เปิดหน้านี้ค้างไว้นะ ถ้ามีหลายคนรออยู่ จะได้เจอคนที่ตรงใจที่สุดก่อน ถ้าคนน้อย ใครเข้ามาก็ได้เจอกันเลย</p>
 <button id="cancel">ยกเลิก</button>
 </section>
 
@@ -161,18 +168,41 @@ const badRe=new RegExp(BAD.map(([w,after,before])=>
 const clean=t=>String(t??"").replace(badRe,"***");
 /* ===== จบตัวกรองคำหยาบ ===== */
 const $=id=>document.getElementById(id);
-// ค่าที่สองคือค่าที่ส่งเข้าฐานข้อมูล ต้องตรงกับเว็บตัวเก่าทุกตัวอักษร ไม่งั้นจับคู่ข้ามรุ่นเพี้ยน
-// จึงยังมีอีโมจิอยู่ในค่า แต่หน้าเว็บแสดงเฉพาะค่าแรก
-const Q=[["mood","ตอนนี้รู้สึกยังไง",[["เหงาๆ :'(","😔 เหงาๆ"],["เบื่อ :-|","😑 เบื่อ"],["เครียด :-S","😵 เครียด"],["อารมณ์ดี :-D","😄 อารมณ์ดี"]]],
-["want","อยากเจอคนแบบไหน",[["รับฟังเก่ง :-)","👂 รับฟังเก่ง"],["คุยฮาๆ xD","🤣 คุยฮาๆ"],["คุยลึกๆ (S)","🌙 คุยลึกๆ"],["ใครก็ได้ :-P","🎲 ใครก็ได้"]]],
-["topic","อยากคุยเรื่องอะไร",[["เพลง/หนัง (8)","🎵 เพลง/หนัง"],["เกม (xx)","🎮 เกม"],["ชีวิต/ความรัก (U)","💔 ชีวิต/ความรัก"],["เรื่อยเปื่อย (C)","🍜 เรื่อยเปื่อย"]]]];
+// [ข้อความบนปุ่ม, ค่าที่ส่งเข้าฐานข้อมูล, ไอคอน]
+// ค่าที่ส่งต้องตรงกับเว็บตัวเก่าทุกตัวอักษร ไม่งั้นจับคู่ข้ามรุ่นเพี้ยน จึงยังมีอีโมจิอยู่ในค่า แต่ไม่แสดงบนหน้าเว็บ
+const Q=[["mood","ตอนนี้เป็นไงบ้าง",[["เหงาจัง มีใครอยู่มั้ย","😔 เหงาๆ","sad"],["เบื่อออ ไม่มีไรทำ","😑 เบื่อ","bored"],["หัวจะระเบิดแล้ว","😵 เครียด","stress"],["วันนี้อารมณ์ดี!","😄 อารมณ์ดี","happy"]]],
+["want","อยากเจอคนแบบไหน",[["รับฟัง ไม่ตัดสิน","👂 รับฟังเก่ง","listen"],["กวนๆ ฮาๆ","🤣 คุยฮาๆ","joke"],["คุยลึกยันเช้า","🌙 คุยลึกๆ","moon"],["ใครก็ได้ ทักมาเลย","🎲 ใครก็ได้","dice"]]],
+["topic","มาคุยเรื่องอะไรดี",[["เพลง/หนังที่ชอบ","🎵 เพลง/หนัง","note"],["เกมที่ติดอยู่","🎮 เกม","pad"],["เรื่องหัวใจ","💔 ชีวิต/ความรัก","heart"],["เรื่อยเปื่อย ไร้สาระ","🍜 เรื่อยเปื่อย","cup"]]]];
+// ใช้แทนข้อที่ไม่ได้เลือก ตอนกด "ใครก็ได้ จับคู่เลย"
+const ANY={mood:"ยังไงก็ได้",want:"🎲 ใครก็ได้",topic:"🍜 เรื่อยเปื่อย"};
+/* ไอคอนพิกเซล 12x12: ตัวอักษรหนึ่งตัว = หนึ่งจุด */
+const INK={k:"#14213d",y:"#ffd84a",o:"#ff9a4a",r:"#e0402f",b:"#3f9bff",w:"#ffffff",g:"#9aa5b8",n:"#8a5a32"};
+const pixels=(rows,paint)=>{
+  let px="";
+  rows.forEach((r,y)=>[...r].forEach((c,x)=>{if(c!==".")px+=`<rect x="${x}" y="${y}" width="1" height="1" fill="${paint(c)}"/>`}));
+  return `<svg viewBox="0 0 12 12" aria-hidden="true">${px}</svg>`;
+};
+const ART={
+  sad:   ["....kkkk....","..kkyyyykk..",".kyyyyyyyyk.",".kykkyykkyk.","kyykkyykkyyk","kyybyyyybyyk","kyybyyyybyyk","kyybykkybyyk",".kyykyykyyk.",".kyyyyyyyyk.","..kkyyyykk..","....kkkk...."],
+  bored: ["....kkkk....","..kkyyyykk..",".kyyyyyyyyk.",".kyyyyyyyyk.","kykkkyykkkyk","kyykkyyykkyk","kyyyyyyyyyyk","kyyyyyyyyyyk",".kykkkkkkyk.",".kyyyyyyyyk.","..kkyyyykk..","....kkkk...."],
+  stress:["....kkkk....","..kkooookk..",".kooooooook.",".kkooooookk.","kookooookook","kokooooookok","kooooooooook","koookookoook",".kokokkokok.",".kooooooook.","..kkooookk..","....kkkk...."],
+  happy: ["....kkkk....","..kkyyyykk..",".kyyyyyyyyk.",".kykkyykkyk.","kyykkyykkyyk","kyyyyyyyyyyk","kykkkkkkkkyk","kyykwwwwkyyk",".kykrrrrkyk.",".kyykkkkyyk.","..kkyyyykk..","....kkkk...."],
+  listen:[".kkkkkkkkkk.","kwwwwwwwwwwk","kwwrrwwrrwwk","kwrrrrrrrrwk","kwrrrrrrrrwk","kwwrrrrrrwwk","kwwwrrrrwwwk","kwwwwrrwwwwk",".kkkwwkkkkk.","...kwk......","...kk.......","............"],
+  joke:  ["....kkkk....","..kkyyyykk..",".kyyyyyyyyk.",".kykyyyyyyk.","kykykyykkkyk","kyyyyyyyyyyk","kyyyyyyyyyyk","kykkkkkkkkyk",".kyyyrrryyk.",".kyyyrrryyk.","..kkyyrykk..","....kkkk...."],
+  moon:  ["...kkkk.....","..kyyk....y.",".kyyk....yyy",".kyyk.....y.","kyyyk.......","kyyyk.......","kyyyyk....k.","kyyyyykkkkyk",".kyyyyyyyyk.",".kkyyyyyykk.","...kkkkkk...","............"],
+  dice:  [".kkkkkkkkkk.","kwwwwwwwwwwk","kwrrwwwwrrwk","kwrrwwwwrrwk","kwwwwwwwwwwk","kwwwwrrwwwwk","kwwwwrrwwwwk","kwwwwwwwwwwk","kwrrwwwwrrwk","kwrrwwwwrrwk","kwwwwwwwwwwk",".kkkkkkkkkk."],
+  note:  ["....bbbbbbbb","....bbbbbbbb","....bb....bb","....bb....bb","....bb....bb","....bb....bb","....bb....bb",".bbbbb.bbbbb","bbbbbbbbbbbb","bbbbb.bbbbb.",".bbb...bbb..","............"],
+  pad:   ["............","............","..kkk..kkk..",".kgggkkgggk.","kggkggggggrk","kgkkkggggbgk","kggkggggrggk","kggggggggggk","kgggkkkkgggk","kggk....kggk",".kk......kk.","............"],
+  heart: ["............",".rrr....rrr.","rrrrr..rrrrr","rrrrrr..rrrr","rrrrr..rrrrr","rrrrrr..rrrr",".rrrr..rrrr.","..rrrr..rr..","...rr..rr...","....rr.r....",".....r......","............"],
+  cup:   ["...g..g..g..","..g..g..g...","...g..g..g..","............",".kkkkkkkkk..",".knnnnnnnkkk",".kwwwwwwwk.k",".kwwwwwwwk.k",".kwwwwwwwkk.",".kwwwwwwwk..","..kkkkkkk...","............"]
+};
 const plain=t=>String(t??"").replace(/[\p{Extended_Pictographic}\ufe0f\u200d]/gu,"").trim();
 const pick={},btn=$("start");
 for(const [k,label,opts] of Q){
   const f=document.createElement("fieldset");
   f.innerHTML="<legend>"+label+"</legend><div class=opts></div>";
-  for(const [text,o] of opts){
-    const b=document.createElement("button");b.textContent=text;b.setAttribute("aria-pressed","false");
+  for(const [text,o,art] of opts){
+    const b=document.createElement("button");b.innerHTML=pixels(ART[art],c=>INK[c])+"<span></span>";b.lastChild.textContent=text;b.setAttribute("aria-pressed","false");
     b.onclick=()=>{pick[k]=o;[...b.parentNode.children].forEach(x=>x.setAttribute("aria-pressed",x===b))};
     f.lastChild.append(b);
   }
@@ -294,12 +324,16 @@ try{
 }catch{clock=null}
 function loop(){const id=++tickId;if(clock)clock.postMessage(id);else setTimeout(()=>tick(id),2000)}
 btn.disabled=false;btn.textContent="หาคนคุยเลย";
-btn.onclick=async()=>{
-  const name=$("name").value.trim();
-  if(!pick.mood||!pick.want||!pick.topic||!name){$("msg").textContent="เลือกให้ครบ 3 ข้อ แล้วตั้งชื่อปลอมก่อนนะ";return}
-  $("msg").textContent="";info={...pick,name};on=true;btn.disabled=true;
+async function start(choice){
+  info=choice;$("msg").textContent="";on=true;btn.disabled=$("quick").disabled=true;
   if(await call("join",info))loop();else on=false;
-  btn.disabled=false;
+  btn.disabled=$("quick").disabled=false;
+}
+$("quick").onclick=()=>start({...ANY,...pick,name:$("name").value.trim()||"คนแปลกหน้า"+(100+Math.floor(Math.random()*900))});
+btn.onclick=()=>{
+  const name=$("name").value.trim();
+  if(!pick.mood||!pick.want||!pick.topic||!name){$("msg").textContent="เลือกให้ครบ 3 ข้อ แล้วตั้งชื่อปลอมก่อนนะ หรือกด \"ใครก็ได้ จับคู่เลย\" ด้านบนได้เลย";return}
+  start({...pick,name});
 };
 function quit(){on=false;tickId++;view("home");call("leave")}
 $("cancel").onclick=$("leave").onclick=quit;
@@ -332,9 +366,8 @@ const MOVES={
 const RESULT={win:"คุณชนะ!",lose:"คุณแพ้",draw:"เสมอ"};
 let game=null,called=0,sending=false,fxRound=0,fxTimer;
 function icon(k){
-  const [,color,rows]=MOVES[k];let px="";
-  rows.forEach((r,y)=>[...r].forEach((c,x)=>{if(c!==".")px+=`<rect x="${x}" y="${y}" width="1" height="1" fill="${c==="#"?"currentColor":color}"/>`}));
-  return `<svg viewBox="0 0 12 12" aria-hidden="true">${px}</svg>`;
+  const [,color,rows]=MOVES[k];
+  return pixels(rows,c=>c==="#"?"currentColor":color);
 }
 for(const [k,[label]] of Object.entries(MOVES)){
   const b=document.createElement("button");
