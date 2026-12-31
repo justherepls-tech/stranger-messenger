@@ -36,11 +36,19 @@ small{display:block;margin-top:10px}
 .shake{animation:k .5s 2}
 @keyframes k{25%{transform:translate(-7px,3px)}50%{transform:translate(6px,-4px)}75%{transform:translate(-4px,-2px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.dot{display:inline-block;width:10px;height:10px;margin-right:5px;border:1px solid #0006;border-radius:50%;background:#b8b8b8}
+.dot.on{background:#4fce32}
+/* เกมเป่ายิ้งฉุบ */
+#game{margin:6px 0;padding:6px 8px 8px}
+#game p{margin:0 0 6px}
+#moves{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#moves svg{display:block;width:36px;height:36px;margin:0 auto 2px;shape-rendering:crispEdges}
+#score{margin:6px 0 0;font-size:12px}
 </style>
 </head>
 <body>
 <main class="win" id="win">
-<div class="bar"><span>💬 คนแปลกหน้า Messenger</span><i aria-hidden="true">✕</i></div>
+<div class="bar"><span>คนแปลกหน้า Messenger</span><i aria-hidden="true">X</i></div>
 
 <section class="in" id="home">
 <h1>คืนนี้อยากคุยกับใคร</h1>
@@ -59,37 +67,75 @@ small{display:block;margin-top:10px}
 </section>
 
 <section class="in" id="chat" hidden>
-<p id="peer" style="margin:0 0 6px"></p>
+<p style="margin:0 0 6px"><span class="dot" id="dot" aria-hidden="true"></span><span id="peer"></span></p>
 <div id="log" aria-live="polite"></div>
+<fieldset id="game" hidden>
+<legend>เป่ายิ้งฉุบ</legend>
+<p id="gmsg" role="status"></p>
+<div id="moves"></div>
+<p id="score"></p>
+</fieldset>
 <div class="row" style="flex-wrap:wrap" id="emo"></div>
 <div class="row"><input id="text" maxlength="300" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ"><button id="send">ส่ง</button></div>
-<div class="row"><button id="nudge">📳 สะกิด</button><button id="next">หาคนใหม่</button><button id="report">รายงาน</button><button id="leave">ออกจากห้อง</button></div>
+<div class="row" style="flex-wrap:wrap"><button id="nudge">สะกิด</button><button id="play" aria-expanded="false" aria-controls="game" hidden>เป่ายิ้งฉุบ</button><button id="next">หาคนใหม่</button><button id="report">รายงาน</button><button id="leave">ออกจากห้อง</button></div>
 </section>
 </main>
 <script>
+/* ===== ตัวกรองคำหยาบ =====
+   ปิดคำตอนแสดงผลเท่านั้น ข้อความจริงยังอยู่ครบในฐานข้อมูลเพื่อใช้ตรวจรายงาน
+   เพิ่มคำได้ใน BAD: [คำ, ห้ามตามหลัง, ห้ามอยู่ข้างหน้า] สองช่องหลังเป็น regex กันคำปกติโดนปิด */
+const BAD=[
+  ["ควย"],["เย็ด"],["เงี่ยน"],["ส้นตีน"],["จัญไร"],["ระยำ"],
+  ["เหี้ย","ม(?![ก-ฮะ-ๅ่-๋])|ม(?:โหด|เกรียม|หาญ)|น(?![ก-ฮะ-ๅ่-๋])|นเตียน"],   // เหี้ยม เหี้ยน
+  ["เชี่ย","ว(?![ะา่])"],                    // เชี่ยวชาญ
+  ["สัส","ดี"],                             // สัสดี
+  ["สัด","ส่วน|ว์|จอง","เป็น"],              // สัดส่วน เป็นสัด
+  ["หี","[่-๋]|บ(?!าน)|นยาน","เ"],           // หีบ หีนยาน เหี่ยว
+  ["แตด","[ะ-ู]"],
+  ["กระหรี่","ปั๊บ|่","แกง|ผง"],
+  ["ดอกทอง","กวาว|อุไร"],["อีดอก","ไม้"],
+  ["ไอ้สัตว์"],["ไอสัตว์"],["อีสัตว์"],
+  ["fuck"],["fuk","[a-z]","[a-z]"],["bullshit"],["shit","[ai]","[a-z]"],["bitch"],["cunt","","[a-z]"],["asshole"],
+  ["pussy"],["nigger"],["nigga"],["faggot"],["whore"],["slut"],["kuy","[a-z]","[a-z]"]
+];
+const badRe=new RegExp(BAD.map(([w,after,before])=>
+  (before?"(?<!"+before+")":"")+
+  // ยอมให้ลากเสียง (ควยยย) และคั่นด้วยจุด ขีด ดอกจัน หรือตัวอักษรล่องหน (ค.ว.ย)
+  [...w].map(c=>c+"+").join("[.\\-_*~|/\\u200b-\\u200d\\u2060\\ufeff]*")+
+  (after?"(?!"+after+")":"")).join("|")+"|ค\\s+ว\\s+ย","gi");
+const clean=t=>String(t??"").replace(badRe,"***");
+/* ===== จบตัวกรองคำหยาบ ===== */
 const $=id=>document.getElementById(id);
-const Q=[["mood","ตอนนี้รู้สึกยังไง",["😔 เหงาๆ","😑 เบื่อ","😵 เครียด","😄 อารมณ์ดี"]],
-["want","อยากเจอคนแบบไหน",["👂 รับฟังเก่ง","🤣 คุยฮาๆ","🌙 คุยลึกๆ","🎲 ใครก็ได้"]],
-["topic","อยากคุยเรื่องอะไร",["🎵 เพลง/หนัง","🎮 เกม","💔 ชีวิต/ความรัก","🍜 เรื่อยเปื่อย"]]];
+// ค่าที่สองคือค่าที่ส่งเข้าฐานข้อมูล ต้องตรงกับเว็บตัวเก่าทุกตัวอักษร ไม่งั้นจับคู่ข้ามรุ่นเพี้ยน
+// จึงยังมีอีโมจิอยู่ในค่า แต่หน้าเว็บแสดงเฉพาะค่าแรก
+const Q=[["mood","ตอนนี้รู้สึกยังไง",[["เหงาๆ :'(","😔 เหงาๆ"],["เบื่อ :-|","😑 เบื่อ"],["เครียด :-S","😵 เครียด"],["อารมณ์ดี :-D","😄 อารมณ์ดี"]]],
+["want","อยากเจอคนแบบไหน",[["รับฟังเก่ง :-)","👂 รับฟังเก่ง"],["คุยฮาๆ xD","🤣 คุยฮาๆ"],["คุยลึกๆ (S)","🌙 คุยลึกๆ"],["ใครก็ได้ :-P","🎲 ใครก็ได้"]]],
+["topic","อยากคุยเรื่องอะไร",[["เพลง/หนัง (8)","🎵 เพลง/หนัง"],["เกม (xx)","🎮 เกม"],["ชีวิต/ความรัก (U)","💔 ชีวิต/ความรัก"],["เรื่อยเปื่อย (C)","🍜 เรื่อยเปื่อย"]]]];
+const plain=t=>String(t??"").replace(/[\p{Extended_Pictographic}\ufe0f\u200d]/gu,"").trim();
 const pick={},btn=$("start");
 for(const [k,label,opts] of Q){
   const f=document.createElement("fieldset");
   f.innerHTML="<legend>"+label+"</legend><div class=opts></div>";
-  for(const o of opts){
-    const b=document.createElement("button");b.textContent=o;b.setAttribute("aria-pressed","false");
+  for(const [text,o] of opts){
+    const b=document.createElement("button");b.textContent=text;b.setAttribute("aria-pressed","false");
     b.onclick=()=>{pick[k]=o;[...b.parentNode.children].forEach(x=>x.setAttribute("aria-pressed",x===b))};
     f.lastChild.append(b);
   }
   $("qs").append(f);
 }
-const API="https://lcuozbwuvmljxeczfbyv.supabase.co/rest/v1/rpc/sync",KEY="sb_publishable__kgK6KaadoWO7BphduvZyg_hnGjUaUE";
+const RPC="https://lcuozbwuvmljxeczfbyv.supabase.co/rest/v1/rpc/",KEY="sb_publishable__kgK6KaadoWO7BphduvZyg_hnGjUaUE";
+// sync3 = sync2 + เกม ถ้ายังไม่ได้รัน sql/001_sync3_rps.sql จะถอยไปใช้ sync2 และซ่อนเกม
+let fn="sync3";
+const post=(body,extra)=>fetch(RPC+fn,{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify(body),...extra});
 const token=crypto.randomUUID();
 let on=false,info,timer,queue=Promise.resolve(),room,seenNudge=0,shown="";
 const view=v=>["home","wait","chat"].forEach(x=>$(x).hidden=x!==v);
 function call(action,data){
   return queue=queue.then(async()=>{
     if(!on&&action!=="leave")return;
-    const res=await fetch(API,{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify({p_token:token,p_action:action,p:data||{}})});
+    const body={p_token:token,p_action:action,p:data||{}};
+    let res=await post(body);
+    if(res.status===404&&fn==="sync3"&&(await res.json()).code==="PGRST202"){fn="sync2";res=await post(body)}
     if(!res.ok)throw 0;
     const s=await res.json();if(on)render(s);return true;
   }).catch(()=>{$("peer").textContent=$("msg").textContent="เชื่อมต่อมีปัญหา กำลังลองใหม่";return false});
@@ -97,9 +143,10 @@ function call(action,data){
 function render(s){
   if(s.state!=="chat"){view(s.state);if(s.state==="home")on=false;return}
   view("chat");
-  if(room!==s.room){room=s.room;seenNudge=0;shown="";$("log").textContent=""}
+  if(room!==s.room){room=s.room;seenNudge=0;shown="";$("log").textContent="";resetGame()}
   const p=s.peer,live=p&&p.online;
-  $("peer").textContent=live?"🟢 คุยกับ "+p.name+" ("+p.mood+" · "+p.topic+")":"⚪ อีกฝ่ายออกจากห้องแล้ว";
+  $("peer").textContent=live?"คุยกับ "+clean(p.name)+" ("+clean(plain(p.mood))+" · "+clean(plain(p.topic))+")":"อีกฝ่ายออกจากห้องแล้ว";
+  $("dot").classList.toggle("on",!!live);
   $("send").disabled=$("nudge").disabled=!live;
   $("report").disabled=!p;
   const key=JSON.stringify(s.msgs);
@@ -107,11 +154,12 @@ function render(s){
     shown=key;const log=$("log");log.textContent="";
     for(const m of s.msgs){
       const el=document.createElement("p"),w=document.createElement("span");
-      w.className="who";w.textContent=(m.me?info.name:p?p.name:"อีกฝ่าย")+" พูดว่า:";el.append(w,m.x);log.append(el);
+      w.className="who";w.textContent=clean(m.me?info.name:p?p.name:"อีกฝ่าย")+" พูดว่า:";el.append(w,clean(m.x));log.append(el);
     }
     log.scrollTop=log.scrollHeight;
   }
   if(p&&p.nudge>seenNudge){seenNudge=p.nudge;shake()}
+  renderGame(s.game,live);
 }
 function shake(){const w=$("win");w.classList.remove("shake");void w.offsetWidth;w.classList.add("shake")}
 function loop(){clearTimeout(timer);timer=setTimeout(async()=>{if(on){await call("poll");loop()}},2000)}
@@ -140,7 +188,51 @@ $("send").onclick=send;
 $("text").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)send()};
 $("nudge").onclick=()=>{call("nudge");shake()};
 for(const e of [":)","55555","T_T",":P","<3"]){const b=document.createElement("button");b.textContent=e;b.onclick=()=>{$("text").value+=e;$("text").focus()};$("emo").append(b)}
-addEventListener("pagehide",()=>{if(on)fetch(API,{method:"POST",keepalive:true,headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify({p_token:token,p_action:"leave"})})});
+
+/* ===== เกมเป่ายิ้งฉุบ ===== */
+const MOVES={
+  rock:["ค้อน","#c98a4b",["............","...######...","..#oo#oo#...",".#oo#oo#o##.",".#oo#oo#o#o#",".#oo#oo#o#o#",".##########o",".#ooooooooo#",".#ooooooooo#","..#ooooooo#.","...#######..","............"]],
+  scissors:["กรรไกร","#d9482b",["#.........#.","##.......##.",".##.....##..","..##...##...","...##.##....","....###.....","...##.##....",".oooo.oooo..","oo..o.o..oo.","oo..o.o..oo.",".oooo.oooo..","............"]],
+  paper:["กระดาษ","#ffffff",[".########...",".#oooooo##..",".#oooooo###.",".#oooooooo#.",".#o#####oo#.",".#oooooooo#.",".#o######o#.",".#oooooooo#.",".#o####ooo#.",".#oooooooo#.",".##########.","............"]]
+};
+const RESULT={win:"คุณชนะ!",lose:"คุณแพ้",draw:"เสมอ"};
+let game=null,called=0,sending=false;
+for(const [k,[label,color,rows]] of Object.entries(MOVES)){
+  const b=document.createElement("button");let px="";
+  rows.forEach((r,y)=>[...r].forEach((c,x)=>{if(c!==".")px+=`<rect x="${x}" y="${y}" width="1" height="1" fill="${c==="#"?"currentColor":color}"/>`}));
+  b.innerHTML=`<svg viewBox="0 0 12 12" aria-hidden="true">${px}</svg>`+label;b.dataset.k=k;
+  b.onclick=async()=>{
+    if(!game||game.mine||sending)return;
+    sending=true;drawGame(true);
+    await call("rps",{room,round:game.round,move:k});
+    sending=false;drawGame(!$("send").disabled);
+  };
+  $("moves").append(b);
+}
+function openGame(open){$("game").hidden=!open;$("play").setAttribute("aria-expanded",open)}
+function resetGame(){game=null;called=0;openGame(false)}
+function renderGame(g,live){
+  game=g||null;$("play").hidden=!g;
+  if(!g)return openGame(false);
+  // อีกฝ่ายออกก่อน = คำชวน เปิดหน้าต่างเกมให้รอบละครั้ง ถ้าผู้ใช้ปิดเองจะไม่เด้งซ้ำ
+  if(live&&g.peerMoved&&called<g.round){called=g.round;openGame(true)}
+  drawGame(live);
+}
+function drawGame(live){
+  const g=game;if(!g)return;
+  const can=live&&g.ready&&!g.mine&&!sending,l=g.last;
+  for(const b of $("moves").children){b.disabled=!can;b.setAttribute("aria-pressed",g.mine===b.dataset.k)}
+  const was=l?"คุณออก"+MOVES[l.me][0]+" อีกฝ่ายออก"+MOVES[l.peer][0]+" "+RESULT[l.result]+" ":"";
+  const text=!live?was+"อีกฝ่ายออกจากห้องแล้ว":!g.ready?"อีกฝ่ายยังเล่นไม่ได้ อาจกำลังเชื่อมต่อหรือใช้เว็บรุ่นเก่า"
+    :g.mine?"คุณออก"+MOVES[g.mine][0]+"แล้ว รออีกฝ่ายเลือก..."
+    :g.peerMoved?was+"อีกฝ่ายเลือกแล้ว ตาคุณบ้าง!":was+(l?"เล่นอีกตาไหม":"เลือกได้เลย อีกฝ่ายจะยังไม่เห็นจนกว่าจะออกครบ");
+  if($("gmsg").textContent!==text)$("gmsg").textContent=text;
+  $("score").textContent="ชนะ "+g.win+" / แพ้ "+g.lose+" / เสมอ "+g.draw;
+}
+$("play").onclick=()=>openGame($("game").hidden);
+/* ===== จบเกม ===== */
+
+addEventListener("pagehide",()=>{if(on)post({p_token:token,p_action:"leave"},{keepalive:true})});
 </script>
 </body>
 </html>
