@@ -44,6 +44,24 @@ small{display:block;margin-top:10px}
 #moves{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 #moves svg{display:block;width:36px;height:36px;margin:0 auto 2px;shape-rendering:crispEdges}
 #score{margin:6px 0 0;font-size:12px}
+/* เอฟเฟกต์ผลเกม */
+#fx{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:9;display:flex;align-items:center;justify-content:center}
+#fx .box{position:relative;min-width:250px;padding:14px 18px;text-align:center;color:#14213d;background:#ffe88a;border:3px solid #14213d;box-shadow:inset 3px 3px 0 #fff9,inset -3px -3px 0 #0003,6px 6px 0 #0006;animation:pop .35s steps(4)}
+#fx b{display:block;font-size:34px;line-height:1.3}
+#fx .hands{display:flex;align-items:center;justify-content:center;gap:12px;font-weight:700}
+#fx svg{width:64px;height:64px;shape-rendering:crispEdges}
+#fx.fx-win b{color:#c22d12;animation:blink .4s steps(1) 5}
+#fx.fx-lose{background:#0a143c88}
+#fx.fx-lose .box{background:#b9c3d6;animation:drop .7s steps(7)}
+#fx.fx-draw .box{background:#ece9d8;animation:wob .3s steps(3) 3}
+#fx i{position:absolute;top:-20px;width:10px;height:10px;animation:fall 2.2s steps(22) both}
+#fx.fx-lose i{width:4px;height:16px;background:#7fb2ff}
+@keyframes pop{from{transform:scale(.2)}70%{transform:scale(1.15)}}
+@keyframes drop{from{transform:translateY(-70vh)}70%{transform:translateY(20px)}}
+@keyframes wob{33%{transform:translateX(-10px)}66%{transform:translateX(10px)}}
+@keyframes blink{50%{color:#1a7a1a}}
+@keyframes fall{to{transform:translateY(110vh)}}
+@media(prefers-reduced-motion:reduce){#fx i{display:none}}
 </style>
 </head>
 <body>
@@ -196,11 +214,15 @@ const MOVES={
   paper:["กระดาษ","#ffffff",[".########...",".#oooooo##..",".#oooooo###.",".#oooooooo#.",".#o#####oo#.",".#oooooooo#.",".#o######o#.",".#oooooooo#.",".#o####ooo#.",".#oooooooo#.",".##########.","............"]]
 };
 const RESULT={win:"คุณชนะ!",lose:"คุณแพ้",draw:"เสมอ"};
-let game=null,called=0,sending=false;
-for(const [k,[label,color,rows]] of Object.entries(MOVES)){
-  const b=document.createElement("button");let px="";
+let game=null,called=0,sending=false,fxRound=0,fxTimer;
+function icon(k){
+  const [,color,rows]=MOVES[k];let px="";
   rows.forEach((r,y)=>[...r].forEach((c,x)=>{if(c!==".")px+=`<rect x="${x}" y="${y}" width="1" height="1" fill="${c==="#"?"currentColor":color}"/>`}));
-  b.innerHTML=`<svg viewBox="0 0 12 12" aria-hidden="true">${px}</svg>`+label;b.dataset.k=k;
+  return `<svg viewBox="0 0 12 12" aria-hidden="true">${px}</svg>`;
+}
+for(const [k,[label]] of Object.entries(MOVES)){
+  const b=document.createElement("button");
+  b.innerHTML=icon(k)+label;b.dataset.k=k;
   b.onclick=async()=>{
     if(!game||game.mine||sending)return;
     sending=true;drawGame(true);
@@ -210,13 +232,28 @@ for(const [k,[label,color,rows]] of Object.entries(MOVES)){
   $("moves").append(b);
 }
 function openGame(open){$("game").hidden=!open;$("play").setAttribute("aria-expanded",open)}
-function resetGame(){game=null;called=0;openGame(false)}
+function clearFx(){clearTimeout(fxTimer);document.getElementById("fx")?.remove()}
+function showFx(l){
+  clearFx();
+  const d=document.createElement("div");d.id="fx";d.className="fx-"+l.result;d.setAttribute("aria-hidden","true");
+  const [title,sub]={win:["ชนะแล้ว!","\\(^o^)/"],lose:["แพ้ซะแล้ว","T_T"],draw:["เสมอ!","-_-\""]}[l.result];
+  d.innerHTML=`<div class="box"><div class="hands">${icon(l.me)}<span>VS</span>${icon(l.peer)}</div><b>${title}</b>${sub}</div>`;
+  // ชนะ = กระดาษสีพิกเซล, แพ้ = ฝน
+  if(l.result!=="draw")for(let n=0;n<36;n++){
+    const c=document.createElement("i");c.style.left=Math.random()*100+"%";c.style.animationDelay=Math.random()*.9+"s";
+    if(l.result==="win")c.style.background=["#ff5a36","#ffd21f","#3fbf3f","#3f9bff","#ff7ad1"][n%5];
+    d.prepend(c);
+  }
+  document.body.append(d);fxTimer=setTimeout(clearFx,3000);
+}
+function resetGame(){clearFx();fxRound=0;game=null;called=0;openGame(false)}
 function renderGame(g,live){
   game=g||null;$("play").hidden=!g;
   if(!g)return openGame(false);
   // อีกฝ่ายออกก่อน = คำชวน เปิดหน้าต่างเกมให้รอบละครั้ง ถ้าผู้ใช้ปิดเองจะไม่เด้งซ้ำ
   if(live&&g.peerMoved&&called<g.round){called=g.round;openGame(true)}
   drawGame(live);
+  if(g.last&&g.last.round>fxRound){fxRound=g.last.round;showFx(g.last)}
 }
 function drawGame(live){
   const g=game;if(!g)return;
