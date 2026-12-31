@@ -43,8 +43,24 @@ small{display:block;margin-top:10px}
 #qs svg{flex:none;width:30px;height:30px;shape-rendering:crispEdges}
 #quick{width:100%;margin-top:10px;font-weight:700}
 /* เกมเป่ายิ้งฉุบ */
-#game{margin:6px 0;padding:6px 8px 8px}
-#game p{margin:0 0 6px}
+#game,#xo{margin:6px 0;padding:6px 8px 8px}
+#game p,#xo p{margin:0 0 6px}
+/* XO หมากหาย */
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;width:min(100%,228px);margin:0 auto}
+#board button{aspect-ratio:1;padding:12%;background:var(--paper);border:2px inset #9ab;border-radius:0;box-shadow:none;opacity:1}
+#board svg{display:block;width:100%;height:100%;shape-rendering:crispEdges}
+#board .new svg{animation:pop .25s steps(3)}
+#board .old svg{animation:fade .8s steps(2) infinite}
+#board .hit{background:#ffe88a;animation:hit .4s steps(1) 5}
+#xo.mine #board button:enabled:hover{background:#fff3c4}
+@keyframes fade{from{opacity:.6}to{opacity:.12}}
+@keyframes hit{50%{background:#ff9d5c}}
+#clock{height:12px;margin:6px auto;width:min(100%,228px);border:2px inset #9ab;background:var(--paper)}
+#clock b{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,#3c9a2e 0 8px,transparent 8px 10px)}
+#clock.hurry b{background:repeating-linear-gradient(90deg,#e0402f 0 8px,transparent 8px 10px)}
+#xoscore{margin:6px 0 0!important;font-size:12px}
+#xobtns{display:flex;gap:6px;margin-top:6px}
+#xobtns button{flex:1}
 #moves{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 #moves svg{display:block;width:36px;height:36px;margin:0 auto 2px;shape-rendering:crispEdges}
 #score{margin:6px 0 0;font-size:12px}
@@ -88,6 +104,8 @@ small{display:block;margin-top:10px}
   .who,#score,#typing{font-size:15px}
   #typing{height:22px;margin:0}
   #moves svg{width:52px;height:52px}
+  #board,#clock{width:min(100%,270px)}
+  #xoscore{font-size:15px}
   .win[data-view=chat]{max-width:960px;display:flex;flex-direction:column;
     height:calc(100vh - 48px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
     height:calc(100dvh - 48px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
@@ -101,7 +119,7 @@ small{display:block;margin-top:10px}
 @media(min-width:1000px) and (min-height:600px){
   .win[data-view=chat] #chat{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) repeat(4,auto);column-gap:16px}
   .win[data-view=chat] #chat>*{grid-column:1}
-  .win[data-view=chat] #chat>#game{grid-column:2;grid-row:1/-1;width:250px;margin:0;align-self:start}
+  .win[data-view=chat] #chat>#game,.win[data-view=chat] #chat>#xo{grid-column:2;grid-row:1/-1;width:250px;margin:0;align-self:start}
   #moves{grid-template-columns:1fr}
 }
 </style>
@@ -137,9 +155,17 @@ small{display:block;margin-top:10px}
 <div id="moves"></div>
 <p id="score"></p>
 </fieldset>
+<fieldset id="xo" hidden>
+<legend>XO หมากหาย</legend>
+<p id="xomsg" role="status"></p>
+<div id="board"></div>
+<div id="clock"><b></b></div>
+<div id="xobtns"><button id="xogo"></button><button id="xono"></button></div>
+<p id="xoscore"></p>
+</fieldset>
 <div class="row" style="flex-wrap:wrap" id="emo"></div>
 <div class="row"><input id="text" maxlength="300" placeholder="พิมพ์ข้อความ" aria-label="ข้อความ"><button id="send">ส่ง</button></div>
-<div class="row" style="flex-wrap:wrap"><button id="nudge">สะกิด</button><button id="play" aria-expanded="false" aria-controls="game" hidden>เป่ายิ้งฉุบ</button><button id="next">หาคนใหม่</button><button id="report">รายงาน</button><button id="leave">ออกจากห้อง</button></div>
+<div class="row" style="flex-wrap:wrap"><button id="nudge">สะกิด</button><button id="play" aria-expanded="false" aria-controls="game" hidden>เป่ายิ้งฉุบ</button><button id="playxo" aria-expanded="false" aria-controls="xo" hidden>XO</button><button id="next">หาคนใหม่</button><button id="report">รายงาน</button><button id="leave">ออกจากห้อง</button></div>
 </section>
 </main>
 <script>
@@ -218,6 +244,9 @@ const SOUNDS={
   invite:[[659,0,.1],[659,.14,.1],[880,.28,.2]],
   win:[[523,0,.1,"square"],[659,.1,.1,"square"],[784,.2,.1,"square"],[1047,.3,.16,"square"],[784,.46,.08,"square"],[1047,.54,.35,"square"]],
   lose:[[392,0,.2,"triangle"],[370,.2,.2,"triangle"],[349,.4,.2,"triangle"],[330,.6,.5,"triangle"]],
+  put:[[660,0,.07,"square"]],
+  put2:[[440,0,.07,"square"]],
+  hurry:[[880,0,.06,"square"],[880,.12,.06,"square"]],
   draw:[[440,0,.14,"triangle"],[440,.2,.2,"triangle"]]
 };
 let audio,muted=false;
@@ -265,18 +294,20 @@ function alertTab(text,count=0){
 function calmTab(){if(away())return;clearInterval(blink);unread=0;document.title=TITLE}
 addEventListener("focus",calmTab);document.addEventListener("visibilitychange",calmTab);
 
-// sync3 = sync2 + เกม ถ้ายังไม่ได้รัน sql/001_sync3_rps.sql จะถอยไปใช้ sync2 และซ่อนเกม
-let fn="sync3";
+// sync4 = sync3 + XO, sync3 = sync2 + เป่ายิ้งฉุบ
+// ถ้าฐานข้อมูลยังไม่มีตัวไหน (ยังไม่ได้รันไฟล์ใน sql/) จะถอยไปตัวก่อนหน้าและซ่อนเกมนั้น
+const OLDER={sync4:"sync3",sync3:"sync2"};
+let fn="sync4";
 const post=(body,extra)=>fetch(RPC+fn,{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify(body),...extra});
 const token=crypto.randomUUID();
-let on=false,info,seenMsgs=[],queue=Promise.resolve(),room,seenNudge=0,shown="";
+let on=false,xo=null,info,seenMsgs=[],queue=Promise.resolve(),room,seenNudge=0,shown="";
 const view=v=>{$("win").dataset.view=v;["home","wait","chat"].forEach(x=>$(x).hidden=x!==v)};
 function call(action,data){
   return queue=queue.then(async()=>{
     if(!on&&action!=="leave")return;
     const body={p_token:token,p_action:action,p:data||{}};
     let res=await post(body);
-    if(res.status===404&&fn==="sync3"&&(await res.json()).code==="PGRST202"){fn="sync2";res=await post(body)}
+    while(res.status===404&&OLDER[fn]&&(await res.json()).code==="PGRST202"){fn=OLDER[fn];res=await post(body)}
     if(!res.ok)throw 0;
     const s=await res.json();if(on)render(s);return true;
   }).catch(()=>{$("peer").textContent=$("msg").textContent="เชื่อมต่อมีปัญหา กำลังลองใหม่";return false});
@@ -304,6 +335,7 @@ function render(s){
   }
   if(p&&p.nudge>seenNudge){seenNudge=p.nudge;shake();play("nudge");alertTab("มีคนสะกิดคุณ")}
   renderGame(s.game,live);
+  renderXo(s.xo,live);
 }
 function shake(){const w=$("win");w.classList.remove("shake");void w.offsetWidth;w.classList.add("shake")}
 // เซิร์ฟเวอร์ส่งมาแค่ 50 ข้อความล่าสุด จึงต้องหาว่าของเก่าเลื่อนไปกี่ข้อความ
@@ -319,10 +351,13 @@ function freshMsgs(old,now){
 let tickId=0,clock;
 const tick=async id=>{if(id===tickId&&on){await call("poll");if(id===tickId)loop()}};
 try{
-  clock=new Worker(URL.createObjectURL(new Blob(["onmessage=e=>setTimeout(()=>postMessage(e.data),2000)"],{type:"text/javascript"})));
+  clock=new Worker(URL.createObjectURL(new Blob(["onmessage=e=>setTimeout(()=>postMessage(e.data.id),e.data.ms)"],{type:"text/javascript"})));
   clock.onmessage=e=>tick(e.data);clock.onerror=()=>{clock=null;if(on)loop()};
 }catch{clock=null}
-function loop(){const id=++tickId;if(clock)clock.postMessage(id);else setTimeout(()=>tick(id),2000)}
+function loop(){
+  const id=++tickId,ms=xo&&xo.status==="play"&&!xo.myTurn?900:2000; // รออีกฝ่ายเดิน XO: เช็กถี่ขึ้น
+  if(clock)clock.postMessage({id,ms});else setTimeout(()=>tick(id),ms);
+}
 btn.disabled=false;btn.textContent="หาคนคุยเลย";
 async function start(choice){
   info=choice;$("msg").textContent="";on=true;btn.disabled=$("quick").disabled=true;
@@ -382,14 +417,15 @@ for(const [k,[label]] of Object.entries(MOVES)){
 }
 function openGame(open){
   const log=$("log"),end=log.scrollHeight-log.scrollTop-log.clientHeight<40;
+  if(open)openXo(false);
   $("game").hidden=!open;if(end)log.scrollTop=log.scrollHeight;
   $("play").setAttribute("aria-expanded",open)}
 function clearFx(){clearTimeout(fxTimer);document.getElementById("fx")?.remove()}
-function showFx(l){
+function showFx(l,me=icon(l.me),peer=icon(l.peer),note){
   clearFx();
   const d=document.createElement("div");d.id="fx";d.className="fx-"+l.result;d.setAttribute("aria-hidden","true");
   const [title,sub]={win:["ชนะแล้ว!","\\(^o^)/"],lose:["แพ้ซะแล้ว","T_T"],draw:["เสมอ!","-_-\""]}[l.result];
-  d.innerHTML=`<div class="box"><div class="hands">${icon(l.me)}<span>VS</span>${icon(l.peer)}</div><b>${title}</b>${sub}</div>`;
+  d.innerHTML=`<div class="box"><div class="hands">${me}<span>VS</span>${peer}</div><b>${title}</b>${note||sub}</div>`;
   // ชนะ = กระดาษสีพิกเซล, แพ้ = ฝน
   if(l.result!=="draw")for(let n=0;n<36;n++){
     const c=document.createElement("i");c.style.left=Math.random()*100+"%";c.style.animationDelay=Math.random()*.9+"s";
@@ -398,12 +434,12 @@ function showFx(l){
   }
   document.body.append(d);fxTimer=setTimeout(clearFx,3000);
 }
-function resetGame(){clearFx();fxRound=0;game=null;called=0;openGame(false)}
+function resetGame(){clearFx();fxRound=0;game=null;called=0;openGame(false);resetXo()}
 function renderGame(g,live){
   game=g||null;$("play").hidden=!g;
   if(!g)return openGame(false);
   // อีกฝ่ายออกก่อน = คำชวน เปิดหน้าต่างเกมให้รอบละครั้ง ถ้าผู้ใช้ปิดเองจะไม่เด้งซ้ำ
-  if(live&&g.peerMoved&&called<g.round){called=g.round;openGame(true);play("invite");alertTab("อีกฝ่ายชวนเป่ายิ้งฉุบ")}
+  if(live&&g.peerMoved&&called<g.round&&xo?.status!=="play"){called=g.round;openGame(true);play("invite");alertTab("อีกฝ่ายชวนเป่ายิ้งฉุบ")}
   drawGame(live);
   if(g.last&&g.last.round>fxRound){fxRound=g.last.round;showFx(g.last);play(g.last.result);alertTab("ผลเป่ายิ้งฉุบออกแล้ว")}
 }
@@ -419,6 +455,96 @@ function drawGame(live){
   $("score").textContent="ชนะ "+g.win+" / แพ้ "+g.lose+" / เสมอ "+g.draw;
 }
 $("play").onclick=()=>openGame($("game").hidden);
+
+/* ===== XO หมากหาย: มีหมากได้คนละ 3 ตัว วางตัวที่ 4 แล้วตัวเก่าสุดหาย ===== */
+const MARK={
+  X:pixels(["............",".rr......rr.",".rrr....rrr.","..rrr..rrr..","...rrrrrr...","....rrrr....","....rrrr....","...rrrrrr...","..rrr..rrr..",".rrr....rrr.",".rr......rr.","............"],c=>INK[c]),
+  O:pixels(["............","...bbbbbb...","..bbbbbbbb..",".bbb....bbb.",".bb......bb.",".bb......bb.",".bb......bb.",".bb......bb.",".bbb....bbb.","..bbbbbbbb..","...bbbbbb...","............"],c=>INK[c])
+};
+const CHEER=["เก่งเกินไปแล้ว","แบบนี้ต้องฉลอง","อีกฝ่ายไปไม่เป็นเลย","เซียน XO ตัวจริง"],SIGH=["ขออีกตาเถอะ","เมื่อกี้มือลั่น","แค่ออมมือให้หรอก","เอาคืนได้ ตาหน้า"];
+const some=a=>a[Math.floor(Math.random()*a.length)];
+let xoAsked="",xoDone=0,xoStreak=0,xoSeen="",xoEnd=0,xoBusy=false,xoHurry=0,xoLive=false;
+const cells=[...Array(9)].map((_,i)=>{
+  const b=document.createElement("button");b.onclick=()=>doXo("move",{round:xo.round,cell:i});$("board").append(b);return b;
+});
+async function doXo(what,more){
+  if(!xo||xoBusy)return;
+  xoBusy=true;drawXo();
+  await call("xo",{do:what,room,...more});
+  xoBusy=false;drawXo();
+}
+function openXo(open){
+  const log=$("log"),end=log.scrollHeight-log.scrollTop-log.clientHeight<40;
+  if(open)openGame(false);
+  $("xo").hidden=!open;$("playxo").setAttribute("aria-expanded",open);
+  if(end)log.scrollTop=log.scrollHeight;
+}
+function resetXo(){xo=null;xoAsked="";xoDone=0;xoStreak=0;xoSeen="";openXo(false)}
+function renderXo(g,live){
+  const was=xo;xo=g||null;xoLive=live;$("playxo").hidden=!g;
+  if(!g)return $("xo").hidden||openXo(false);
+  xoEnd=Date.now()+g.left*1000;
+  // ถูกชวน หรือเกมเริ่ม: เปิดกระดานให้ครั้งเดียวต่อเหตุการณ์
+  const ask=g.status+g.round;
+  if(live&&ask!==xoAsked){
+    if(g.status==="invite"&&!g.byMe){openXo(true);play("invite");alertTab("อีกฝ่ายท้าเล่น XO")}
+    if(g.status==="play")openXo(true);
+    xoAsked=ask;
+  }
+  // เสียงวางหมาก
+  const now=g.round+":"+g.mine+"|"+g.peer;
+  if(g.status==="play"&&now!==xoSeen&&was&&was.round===g.round){
+    play(String(was.mine)!==String(g.mine)?"put":"put2");
+    if(g.myTurn&&!was.myTurn)alertTab("ตาคุณเดิน XO แล้ว");
+  }
+  xoSeen=now;
+  if(g.won!=null&&g.round>xoDone){
+    xoDone=g.round;xoStreak=g.won?xoStreak+1:0;
+    const other=g.sym==="X"?"O":"X";
+    showFx({result:g.won?"win":"lose"},MARK[g.sym],MARK[other],g.won?(xoStreak>1?"ชนะรวด "+xoStreak+" ตา!":some(CHEER)):some(SIGH));
+    play(g.won?"win":"lose");alertTab("จบเกม XO แล้ว");
+  }
+  drawXo();
+}
+function drawXo(){
+  const g=xo;if(!g)return;
+  const can=xoLive&&g.ready&&!xoBusy,playing=g.status==="play",other=g.sym==="X"?"O":"X";
+  $("xo").classList.toggle("mine",g.myTurn);
+  cells.forEach((b,i)=>{
+    const m=g.mine.indexOf(i),p=g.peer.indexOf(i),who=m>=0?g.sym:p>=0?other:"";
+    if((b.dataset.who||"")!==who){b.dataset.who=who;b.innerHTML=who?MARK[who]:"";b.classList.toggle("new",!!who)}
+    // ตัวที่กำลังจะหายเมื่อคนที่ถึงตาวางหมากตัวต่อไป
+    const old=playing&&(g.myTurn?g.mine.length===3&&m===0:g.peer.length===3&&p===0);
+    b.classList.toggle("old",old);b.classList.toggle("hit",!!g.line&&g.line.includes(i));
+    b.disabled=!(can&&g.myTurn&&!who);
+    b.setAttribute("aria-label","ช่อง "+(i+1)+" "+(who?(m>=0?"หมากคุณ":"หมากอีกฝ่าย")+(old?" กำลังจะหาย":""):"ว่าง"));
+  });
+  const luck=g.auto?(g.myTurn?"อีกฝ่ายหมดเวลา ระบบสุ่มวางให้ ":"คุณหมดเวลา ระบบสุ่มวางให้ "):"";
+  const text=!xoLive?"อีกฝ่ายออกจากห้องแล้ว":!g.ready?"อีกฝ่ายยังเล่นไม่ได้ อาจกำลังเชื่อมต่อหรือใช้เว็บรุ่นเก่า"
+    :g.status==="invite"?(g.byMe?"ส่งคำท้าแล้ว รออีกฝ่ายรับ...":"อีกฝ่ายท้าคุณเล่น XO! รับคำท้าไหม")
+    :playing?luck+(g.myTurn?(g.mine.length===3?"ตาคุณ! หมากที่กะพริบจะหาย":"ตาคุณ! คุณคือ "+g.sym):"ตาอีกฝ่าย...")
+    :g.status==="over"?(g.won?"คุณชนะ! ":"คุณแพ้ ")+"เล่นอีกตาไหม"
+    :"เรียง 3 ตัวให้ได้ก่อน มีหมากได้คนละ 3 ตัว วางตัวที่ 4 แล้วตัวเก่าสุดจะหายไป";
+  if($("xomsg").textContent!==text)$("xomsg").textContent=text;
+  const go=$("xogo"),no=$("xono"),asked=g.status==="invite";
+  $("xobtns").hidden=playing;
+  go.hidden=asked&&g.byMe;go.textContent=asked?"รับคำท้า":g.status==="over"?"เล่นอีกตา":"ท้าเลย";
+  no.hidden=!asked;no.textContent=g.byMe?"ยกเลิกคำท้า":"ไว้ก่อน";
+  go.disabled=no.disabled=!can;
+  $("xoscore").textContent="ชนะ "+g.win+" / แพ้ "+g.lose+(xoStreak>1?" / ชนะรวด "+xoStreak+" ตา":"");
+  $("clock").hidden=!playing;tickXo();
+}
+function tickXo(){
+  if(xo?.status!=="play")return;
+  const left=Math.max(0,(xoEnd-Date.now())/1000),turn=xo.round+":"+xo.mine;
+  $("clock").firstChild.style.width=left/xo.secs*100+"%";
+  $("clock").classList.toggle("hurry",left<5);
+  if(xo.myTurn&&xoLive&&left<5&&left>0&&xoHurry!==turn){xoHurry=turn;play("hurry")}
+}
+setInterval(tickXo,250);
+$("xogo").onclick=()=>doXo(xo.status==="invite"?"accept":"invite");
+$("xono").onclick=()=>{const mine=xo.byMe;doXo("decline");if(!mine)openXo(false)};
+$("playxo").onclick=()=>openXo($("xo").hidden);
 /* ===== จบเกม ===== */
 
 addEventListener("pagehide",()=>{if(on)post({p_token:token,p_action:"leave"},{keepalive:true})});
