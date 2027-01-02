@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<title>มิจซ้อนมิจ พิมพ์สด</title>
+<meta name="claude:search" content="เกมสวมบทบาทแบบพิมพ์เอง จอแนวตั้ง ผู้เล่นเป็นนักต้มตุ๋นที่สวมรอยไปหลอกเอาเงินจากแก๊งคนโกงในเกม โดยมี AI สวมบทเป็นเหยื่อตอบสดและจำทุกคำโกหก ได้เงินแล้วเลือกชิ่งหรือโลภต่อ พิรุธครบสามครั้งเงินหายหมด ภาพเป็นตัวดิบสีเทา มีดนตรีประกอบ แนว push your luck, AI chat game">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{color-scheme:light;background:#9a9a9a;color:#111;font:500 16px/1.45 "Noto Sans Thai","Sukhumvit Set",Thonburi,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,textarea:focus-visible{outline:3px solid #111;outline-offset:1px}
+#app{position:relative;height:100%;max-width:600px;margin:auto;background:#cfcfcf;display:flex;flex-direction:column;overflow:hidden}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div id="app">
+
+<style>
+#bar{display:flex;align-items:center;gap:8px;padding:10px 12px;flex:none}
+#bar>div{flex:1}#bar small{display:block;font-size:13px;color:#444;line-height:1.2}
+#cash{display:inline-block;font-size:29px;line-height:1.15;font-weight:800;transform-origin:left}
+#cash.pop{animation:pop .5s}@keyframes pop{30%{transform:scale(1.35)}}
+#run,#mute{background:#111;color:#fff;font-weight:700;font-size:17px;padding:0 16px;height:50px}
+#mute{background:#b3b3b3;color:#111;font-size:14px;padding:0 10px}#run:disabled{background:#aaa;color:#666}
+#cam{position:relative;height:27%;min-height:96px;flex:0 1 auto;background:#777;margin:0 6px;overflow:hidden;transition:height .2s}
+.typing #cam{height:104px}
+#cam canvas{position:absolute;inset:0;width:100%;height:100%}
+#cam b{position:absolute;left:8px;top:6px;font-size:14px;color:#fff;background:#333;padding:1px 8px}
+#marks{position:absolute;right:8px;top:6px;background:#fff;font-size:14px;font-weight:700;padding:1px 8px}
+#trust{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;padding:8px 12px 2px;font-size:14px;font-weight:700;flex:none}
+#trust div{position:relative;height:16px;background:#b0b0b0}#trust i{position:absolute;inset:0 auto 0 0;background:#222;transition:width .6s}
+#role{padding:2px 12px 4px;font-size:14px;flex:none}
+</style>
+<div id="bar"><div><small id="lab">ในกอง</small><span id="cash">฿0</span></div><button id="mute">เสียง: เปิด</button><button id="run" disabled>วางสาย</button></div>
+<div id="cam"><canvas id="cv"></canvas><b id="name"></b><span id="marks"></span></div>
+<div id="trust"><span>มันเชื่อคุณ</span><div><i></i></div></div>
+<div id="role"></div>
+
+<style>
+#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:6px 12px;overscroll-behavior:contain}
+#log::before{content:"";margin-top:auto}
+#log p{margin:0;max-width:86%;padding:8px 13px;background:#fff;align-self:flex-start;flex:none;border-radius:4px 16px 16px 16px;overflow-wrap:anywhere;animation:in .2s}
+#log p.me{align-self:flex-end;background:#555;color:#fff;border-radius:16px 4px 16px 16px}
+#log p.sys{align-self:center;background:none;font-size:14px;font-weight:700;padding:1px;text-align:center;max-width:100%}
+#log p.dots{color:#666;font-style:normal}
+#log p.slip{align-self:center;background:#f4f4f4;border:3px solid #111;border-radius:0;font-weight:800;font-size:20px;padding:6px 22px}
+@keyframes in{from{transform:translateY(10px);opacity:0}}
+#form{display:flex;gap:8px;padding:8px 12px max(12px,env(safe-area-inset-bottom));flex:none;align-items:flex-end;margin:0}
+#txt{flex:1;resize:none;font:inherit;font-size:17px;color:#111;background:#fff;border:0;border-radius:8px;padding:13px 14px;height:52px;max-height:110px}
+#send{background:#111;color:#fff;font-weight:700;height:52px;padding:0 20px;border-radius:8px}#send:disabled{background:#999}
+#hint{align-self:center;background:#b9b9b9;font-size:14px;font-weight:600;padding:0 14px;min-height:44px;border-radius:8px;margin:0 12px;flex:none}
+#pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 12px max(12px,env(safe-area-inset-bottom));flex:none}
+#pick p{grid-column:1/-1;margin:0;text-align:center;font-weight:700}
+#pick button{min-height:72px;font-weight:800;font-size:19px;line-height:1.25;background:#111;color:#fff}#pick button+button{background:#f4f4f4;color:#111}
+#pick small{display:block;font-size:13px;font-weight:500}
+</style>
+<div id="log" aria-live="polite"></div>
+<button id="hint">คิดไม่ออก ช่วยขึ้นต้นให้หน่อย</button>
+<form id="form"><textarea id="txt" rows="1" maxlength="400" placeholder="พิมพ์หลอกมันเลย…" aria-label="ข้อความของคุณ" enterkeyhint="send" autocomplete="off"></textarea><button id="send">ส่ง</button></form>
+<div id="pick" hidden><p id="pt"></p><button id="p1">ชิ่ง!<small id="p1s"></small></button><button id="p2">โลภต่อ<small>โป๊ะเมื่อไหร่ หายหมด</small></button></div>
+
+<style>
+.sheet{position:absolute;inset:0;background:#cfcfcf;padding:24px 20px;display:flex;flex-direction:column;justify-content:safe center;gap:14px;overflow-y:auto}
+.sheet h1{margin:0;font-size:44px;line-height:1.15;font-weight:800}.sheet p,.sheet ol{margin:0;font-size:17px}.sheet ol{padding-left:22px}.sheet li{margin:5px 0}
+.sheet button{min-height:62px;flex:none;background:#111;color:#fff;font-weight:700;font-size:20px}.sheet button:disabled{background:#999}
+.sheet small{font-size:13px;color:#444}.sheet blockquote{margin:0;padding:12px 16px;background:#555;color:#fff;border-radius:16px 4px 16px 16px;font-size:17px;overflow-wrap:anywhere}
+</style>
+<section class="sheet" id="intro">
+<h1>มิจซ้อนมิจ</h1>
+<p>คุณคือมิจฉาชีพที่หลอกเฉพาะคนโกงด้วยกัน พิมพ์เองทุกคำ มันตอบสด และจำทุกอย่างที่คุณโม้</p>
+<ol><li>พิมพ์คุยให้มัน<b>เชื่อใจ</b></li><li>อยากได้เท่าไหร่ <b>พิมพ์ขอไปเลย</b></li><li>ได้เงินแล้วเลือก <b>ชิ่ง</b> หรือ <b>โลภต่อ</b></li><li>พิรุธครบ 3 ครั้ง = โป๊ะ เงินหายหมด</li></ol>
+<button id="go">เริ่มต้มตุ๋น</button>
+<small id="note">ตัวละครทั้งหมดสมมติขึ้น ตอบสดด้วย Gemini ข้อความที่พิมพ์จะถูกส่งให้ Google และอาจถูกนำไปพัฒนาบริการ อย่าพิมพ์ข้อมูลจริงของใคร</small>
+</section>
+<section class="sheet" id="mid" hidden><p id="mt"></p><h1 id="ms"></h1><p id="mw"></p><p id="mq"></p><blockquote id="mb"></blockquote><button id="nextb"></button></section>
+</div>
+
+
+<script id="story">
+const MARKS=[
+ {n:'เสี่ยเบิ้ม',r:'ปล่อยกู้โหด',x:8,wallet:100000,
+  bio:'เจ้าหนี้นอกระบบ ขี้โมโห งกมาก พูดห้วนๆ กูมึง กลัวอยู่อย่างเดียวคือโดนหุ้นส่วนใหญ่ตรวจบัญชี และหลงตัวเองว่าฉลาดที่สุดในซอย',
+  hi:'ใครวะ เบอร์นี้ไม่มีในเครื่อง มีอะไรรีบพูด กูยุ่ง',
+  as:[['คนตรวจบัญชีจากหุ้นส่วนใหญ่','สวัสดีครับเสี่ย หุ้นส่วนใหญ่ให้ผมมาเช็กบัญชีสาขาเสี่ยหน่อย'],['หมอดูที่ทักดวงเสี่ยได้','เสี่ยเบิ้มใช่ไหม เมื่อคืนฉันฝันเห็นเสี่ยยืนอยู่บนกองเงิน แต่มีงูพันอยู่'],['นายหน้าขายเสือชุบทอง','เสี่ยครับ มีเสือชุบทองตัวสุดท้าย เหมาะกับหน้าร้านเสี่ยมาก']]},
+ {n:'โค้ชปัง',r:'กูรูรวยทิพย์',x:3,wallet:500000,
+  bio:'ผู้หญิงที่ขายคอร์สรวยทางลัดหลอกคน พูดจาปลุกใจ ใส่ศัพท์อังกฤษมั่วๆ บ้ายอ อยากดัง แต่ระแวงนักข่าวและชอบถามหาหลักฐานผลงาน',
+  hi:'สวัสดีค่ะคนเก่ง! ทักมาแบบนี้ mindset พร้อมรวยแล้วใช่ไหมคะ',
+  as:[['ผู้จัดงานมอบรางวัลโค้ชแห่งจักรวาล','ยินดีด้วยค่ะโค้ชปัง คุณเข้ารอบรางวัลโค้ชแห่งจักรวาล'],['ผู้กำกับหนังชีวประวัติ','ผมกำลังหาคนมารับบทตัวเองในหนังเรื่องใหม่ แล้วนึกถึงโค้ชคนแรกเลย'],['ผู้จัดการส่วนตัวของมหาเศรษฐีเกาะลับ','นายของฉันฟังคลิปโค้ชทุกคืน เขาอยากซื้อคอร์สทั้งเกาะ']]},
+ {n:'บอสเค',r:'หัวหน้าแก๊งคอลเซ็นเตอร์',x:1,wallet:2000000,
+  bio:'หัวหน้าแก๊งหลอกลวง ใจเย็น สุภาพแบบน่ากลัว พูดครับ ช่างสังเกตมาก ชอบถามกับดักย้อนเรื่องเก่า จุดอ่อนคืออยากขยายสาขาและกลัวลูกน้องหักหลัง',
+  hi:'สวัสดีครับ เบอร์นี้มีคนรู้แค่ 3 คน... คุณเป็นคนที่เท่าไหร่ครับ',
+  as:[['ตัวแทนแก๊งต่างประเทศที่จะมาร่วมทุน','บอสเคครับ ทางเราสนใจเปิดสาขาร่วมกับคุณ 7 ประเทศ'],['ช่างที่เจอเครื่องดักฟังในห้องบอส','บอสครับ ผมเจอเครื่องดักฟังใต้โต๊ะบอส พูดเบาๆ นะครับ'],['คนขายปราสาทผีสิงไว้ตั้งออฟฟิศ','ผมมีปราสาทผีสิง ตำรวจไม่กล้าเข้า เหมาะเป็นออฟฟิศบอสมาก']]}];
+const TIERS=[[85,.5],[70,.25],[50,.08],[30,.02]];
+const cap=(trust,left)=>{const t=TIERS.find(t=>trust>=t[0]);return t?Math.floor(left*t[1]/100)*100:0};
+// อ่านคำตอบ: บรรทัดแรกเป็นตัวเลข ที่เหลือเป็นคำพูด
+function parse(t){
+  t=t.replace(/```(?:json)?/g,'').trim();const a=t.indexOf('{'),b=t.indexOf('}',a);let m=null;
+  if(a>=0&&a<5&&b>a){try{m=JSON.parse(t.slice(a,b+1))}catch{}t=t.slice(b+1)}
+  return{m,say:t.split('\n').map(s=>s.trim().replace(/^[-•]\s*/,'')).filter(Boolean).slice(0,4).map(s=>s.slice(0,240))};
+}
+</script>
+<script id="audio">
+// ดนตรีแต่งเองทั้งหมด สังเคราะห์สด แนวปล้นเงียบๆ ในห้องมืด: เบสเดิน เปียโนไฟฟ้า ไฮแฮตเบาๆ
+function makeAudio(ac){
+  const out=ac.createGain(),lim=ac.createDynamicsCompressor(),mus=ac.createGain(),lp=ac.createBiquadFilter(),sfx=ac.createGain(),wet=ac.createConvolver(),wg=ac.createGain();
+  lim.threshold.value=-10;lim.ratio.value=8;out.gain.value=.9;mus.gain.value=1.05;sfx.gain.value=1.5;lp.type='lowpass';lp.frequency.value=6500;wg.gain.value=.3;
+  const ir=ac.createBuffer(2,ac.sampleRate*1.8,ac.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3)}wet.buffer=ir;
+  mus.connect(lp);lp.connect(out);sfx.connect(out);wet.connect(wg);wg.connect(out);out.connect(lim);lim.connect(ac.destination);
+  const nb=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+  const hz=m=>440*Math.pow(2,(m-69)/12);
+  function tone(m,t,len,vol,type,to,rev,slide){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(hz(m),t);if(slide)o.frequency.exponentialRampToValueAtTime(hz(m+slide),t+len);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g);g.connect(to);if(rev)g.connect(wet);o.start(t);o.stop(t+len+.03)}
+  function noise(t,len,vol,f,to,type='highpass'){const s=ac.createBufferSource(),g=ac.createGain(),b=ac.createBiquadFilter();s.buffer=nb;b.type=type;b.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+len);s.connect(b);b.connect(g);g.connect(to);s.start(t,Math.random()*.5);s.stop(t+len+.02)}
+  const ep=(m,t,l,v)=>{tone(m,t,l,v,'sine',mus,1);tone(m+12,t,l*.5,v*.22,'sine',mus);tone(m+24,t,.09,v*.12,'triangle',mus)};
+  // Am9 / Fmaj7 / Dm9 / E7b9 และเบสเดินต่อกัน
+  const CH=[[57,60,64,71],[57,60,64,65],[53,57,60,64],[56,62,65,71]],BS=[[33,40,45,43],[41,40,41,45],[38,45,41,40],[40,44,47,44]],MEL=[76,null,79,76,null,74,72,null,69,null,72,74,null,71,68,null];
+  const beat=60/88;
+  const A={ac,out,lp,step:0,at:0,heat:0,
+    sched(until){while(A.at<until){A.play(A.step,A.at);A.step++;const swing=A.step%2?.57:.43;A.at+=beat*swing}},
+    play(n,t){const e=n%8,bar=Math.floor(n/8),c=bar%4,ph=Math.floor(bar/4)%4,h=A.heat;
+      if(e%2===0){const k=e/2;tone(BS[c][k],t,beat*.9,.5,'triangle',mus);tone(BS[c][k]+12,t,.12,.07,'square',mus)}
+      if(e===0||e===5)CH[c].forEach((m,i)=>ep(m,t+i*.012,e?.7:1.9,.085));
+      noise(t,e%2?.05:.03,e%2?.075:.04,8500,mus);
+      if(e===0||e===5&&h>0){tone(34,t,.2,.6,'sine',mus,0,-14)}
+      if(e===2||e===6)noise(t,.11,.13,1900,mus,'bandpass');
+      if(h>1&&e%2)tone(57+[0,3][bar%2],t,.1,.05,'sawtooth',mus);
+      if(ph>0&&e%2===0){const m=MEL[(bar%4)*4+e/2];if(m)ep(m+(ph===3?-12:0),t,.9,.075)}
+    },
+    duck(on){const t=ac.currentTime;lp.frequency.cancelScheduledValues(t);lp.frequency.setTargetAtTime(on?420:6500,t,.15)},
+    fx(k,t=ac.currentTime+.01){
+      if(k==='msg'){tone(79,t,.09,.16,'sine',sfx);tone(84,t+.06,.1,.14,'sine',sfx)}
+      if(k==='me'){tone(72,t,.07,.16,'triangle',sfx)}
+      if(k==='good'){tone(76,t,.12,.13,'sine',sfx,1);tone(81,t+.08,.2,.13,'sine',sfx,1)}
+      if(k==='bad'){tone(45,t,.35,.3,'sawtooth',sfx,1,-5);noise(t,.15,.2,700,sfx,'bandpass')}
+      if(k==='heart'){tone(36,t,.16,.85,'sine',sfx,0,-9);tone(34,t+.2,.18,.6,'sine',sfx,0,-9)}
+      if(k==='cash'){noise(t,.06,.35,5000,sfx);[88,91,95,100].forEach((m,i)=>tone(m,t+.07+i*.07,.5,.16,'sine',sfx,1));for(let i=0;i<9;i++)tone(96+Math.random()*12,t+.35+i*.05,.09,.06,'triangle',sfx)}
+      if(k==='bust'){[33,39,45,48].forEach(m=>tone(m,t,1.7,.2,'sawtooth',sfx,1,-3));noise(t,.7,.4,300,sfx,'lowpass')}
+      if(k==='flee'){[69,72,76,81].forEach((m,i)=>tone(m,t+i*.09,.35,.17,'triangle',sfx,1));noise(t+.35,.4,.25,900,sfx,'bandpass')}
+    }};
+  return A;
+}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),fmt=n=>'฿'+Math.round(n).toLocaleString('en-US'),pick=a=>a[Math.floor(Math.random()*a.length)];
+const num=(v,d)=>{v=Number(String(v??'').replace(/[,฿\s]/g,''));return Number.isFinite(v)?v:d},clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),nap=s=>new Promise(r=>setTimeout(r,s*1000));
+const buzz=n=>{try{navigator.vibrate?.(n)}catch{}};
+const G={st:'intro',n:0,total:0,c:null,et:0,res:[],top:{v:0,t:''}};
+let AU=null,muted=false,run=0;
+try{muted=localStorage.getItem('con-mute')==='1'}catch{}
+const fx=k=>{if(AU&&!muted)AU.fx(k)};
+function sound(){
+  if(!AU){try{const ac=new(window.AudioContext||window.webkitAudioContext)();AU=makeAudio(ac);AU.at=ac.currentTime+.15;setInterval(()=>{if(ac.state==='running'&&!document.hidden){if(AU.at<ac.currentTime)AU.at=ac.currentTime+.05;AU.sched(ac.currentTime+.25)}},60)}catch{return}}
+  if(AU.ac.state!=='running')AU.ac.resume?.().catch(()=>{});AU.out.gain.value=muted?0:.8;
+}
+addEventListener('pointerup',()=>{if(G.st!=='intro')sound()});
+document.addEventListener('visibilitychange',()=>{if(AU)document.hidden?AU.ac.suspend():AU.ac.resume()});
+const lab=()=>$('mute').textContent='เสียง: '+(muted?'ปิด':'เปิด');lab();
+$('mute').onclick=()=>{muted=!muted;try{localStorage.setItem('con-mute',muted?'1':'0')}catch{}lab();sound()};
+
+const API='https://lcuozbwuvmljxeczfbyv.supabase.co/functions/v1/mij-chat',ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxjdW96Ynd1dm1sanhlY3pmYnl2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2OTU1MTYsImV4cCI6MjExNDI3MTUxNn0.NwbEk3P5dKCgFQHcDgbUr3ySVkPiQChm9ZG12H1IRmI';
+async function callAI(body){
+  let r,d;try{r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json',apikey:ANON,Authorization:'Bearer '+ANON},body:JSON.stringify(body)});d=await r.json()}catch{throw{code:'net'}}
+  if(!r.ok||!d.text)throw{code:d?.code||'upstream'};return d;
+}
+
+function add(k,t){const p=document.createElement('p');p.className=k;p.textContent=t;$('log').append(p);$('log').scrollTop=1e7;if(!k)fx('msg');if(k==='me')fx('me');return p}
+function start(){G.n=0;G.total=0;G.res=[];G.top={v:0,t:''};call()}
+function call(){
+  const m=MARKS[G.n],ri=Math.floor(Math.random()*m.as.length),[role,tip]=m.as[ri];run++;
+  const c=G.c={...m,ri,role,tip,trust:20,marks:0,cash:0,asked:0,ph:'idle',mood:'',jolt:0,glad:0,dt:0,sh:0,why:'',best:{v:0,t:''},
+    turns:[]};
+  G.st='play';G.et=0;$('intro').hidden=$('mid').hidden=true;$('log').replaceChildren();$('name').textContent=m.n+' ('+m.r+')';
+  $('role').innerHTML='คุณสวมรอยเป็น <b></b>';$('role').lastChild.textContent=role;
+  add('sys','คุณสวมรอยเป็น '+role);add('',m.hi);$('pick').hidden=true;$('form').hidden=false;$('hint').hidden=false;$('txt').value='';busy(false);if(AU){AU.heat=G.n;AU.duck(0)}sound();
+}
+function busy(b){$('send').disabled=b;$('txt').placeholder=b?'รอมันตอบ…':'พิมพ์หลอกมันเลย…'}
+$('hint').onclick=()=>{$('txt').value=G.c.tip;$('hint').hidden=true;$('txt').focus()};
+
+const COPY={no_key:'เกมยังไม่ได้ใส่ key ของ AI เจ้าของเกมต้องตั้งค่าก่อน',bad_key:'key ของ AI ใช้ไม่ได้ เจ้าของเกมต้องใส่ใหม่',quota:'วันนี้คนเล่นจนโควตาฟรีหมด หรือส่งถี่ไป รอ 1 นาทีแล้วลองใหม่ ถ้ายังไม่ได้ พรุ่งนี้มาใหม่นะ',too_fast:'พิมพ์ไวไป รอสักครู่แล้วส่งใหม่',refused:'ประโยคนี้ AI ไม่ขอเล่นต่อ ลองพูดแบบอื่น',net:'เน็ตสะดุด กดส่งอีกครั้ง'};
+async function send(){
+  const c=G.c,t=$('txt').value.trim(),id=run;if(G.st!=='play'||c.ph!=='idle'||!t)return;
+  $('txt').value='';$('hint').hidden=true;c.ph='wait';busy(true);sound();const mine=add('me',t),dots=add('dots','อ่านแล้ว…');
+  const left=c.wallet-c.cash;let r;setTimeout(()=>{dots.textContent='กำลังพิมพ์…'},700);
+  try{r=await callAI({mark:G.n,role:c.ri,text:t,turns:c.turns.slice(-40),trust:c.trust,marks:c.marks,cash:c.cash,paid:c.paid||0})}
+  catch(e){if(id!==run||G.st!=='play')return;dots.remove();mine.remove();$('txt').value=t;c.ph='idle';busy(false);add('sys',COPY[e?.code]||'สายสะดุด กดส่งอีกครั้ง');return}
+  if(id!==run||G.st!=='play')return;dots.remove();
+  const{m,say}=parse(r.text);if(!say.length)say.push('...');c.turns.push({me:1,text:t},{text:r.text.trim()});c.asked++;
+  // ระบบเกมเป็นคนคุมตัวเลข Claude แค่เสนอ
+  const now=m?clamp(Math.round(num(m.trust,c.trust)),c.trust-30,c.trust+18):c.trust,trust=clamp(now,0,100),ask=m?Math.max(0,num(m.ask,0)):0,slip=m?.slip===true;
+  const pay=slip?0:Math.floor(Math.min(num(m?.pay,0),ask||0,cap(trust,left)));
+  if(ask>0){c.ph='decide';c.dt=0;c.sh=0;if(AU)AU.duck(1);add('sys','มันกำลังคิดว่าจะโอนไหม…');await nap(3.1);if(id!==run||G.st!=='play')return;if(AU)AU.duck(0)}
+  c.ph='say';const up=trust-c.trust;c.trust=trust;
+  if(slip){c.marks++;c.jolt=1;c.why=String(m.why||'พูดไม่ตรงกัน').slice(0,80);fx('bad');buzz([50,40,90]);add('sys',`พิรุธ ${c.marks}/3: ${c.why}`)}
+  else if(up>=8&&!pay)fx('good');
+  for(const[i,s]of say.entries()){if(i){const d=add('dots','กำลังพิมพ์…');await nap(Math.min(1.5,.5+s.length*.02));d.remove()}if(id!==run||G.st!=='play')return;add('',s)}
+  if(pay>0){
+    await nap(.4);if(id!==run||G.st!=='play')return;c.cash+=pay;c.paid=(c.paid||0)+1;c.trust=Math.max(5,c.trust-8);c.glad=2.5;if(pay>c.best.v)c.best={v:pay,t};if(pay>G.top.v)G.top={v:pay,t};
+    add('slip','โอนแล้ว +'+fmt(pay));fx('cash');buzz([30,40,30,40,120]);const e=$('cash');e.className='';void e.offsetWidth;e.className='pop';
+    $('txt').blur();$('pt').textContent='ในกองตอนนี้ '+fmt(c.cash);$('p1s').textContent='เก็บ '+fmt(c.cash)+' ไปเลย';$('form').hidden=true;$('pick').hidden=false;$('log').scrollTop=1e7;c.ph='pick';return;
+  }
+  if(c.marks>=3||c.trust<=0){await nap(.7);if(id===run&&G.st==='play')bust();return}
+  c.ph='idle';busy(false);
+}
+$('form').onsubmit=e=>{e.preventDefault();send()};
+$('txt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
+$('txt').addEventListener('focus',()=>$('app').classList.add('typing'));$('txt').addEventListener('blur',()=>$('app').classList.remove('typing'));
+const fitv=()=>{const v=window.visualViewport;if(v)$('app').style.height=v.height<innerHeight-60?v.height+'px':'';$('log').scrollTop=1e7};window.visualViewport?.addEventListener('resize',fitv);const logRO=new ResizeObserver(()=>{$('log').scrollTop=1e7});logRO.observe($('log'));
+$('p2').onclick=()=>{const c=G.c;if(c.ph!=='pick')return;c.ph='idle';$('pick').hidden=true;$('form').hidden=false;busy(false);add('sys','คุณเลือกโลภต่อ มันเริ่มระแวงแล้ว')};
+function bust(){const c=G.c;G.st='bust';G.et=0;c.ph='x';c.mood='bust';$('form').hidden=true;add('','รู้แล้วว่าแกไม่ใช่'+c.role+'!');if(AU)AU.duck(1);fx('bust');buzz([80,60,80,60,300])}
+function flee(){const c=G.c;if(G.st!=='play'||!['idle','pick'].includes(c.ph))return;G.st='flee';G.et=0;c.ph='x';$('form').hidden=$('pick').hidden=true;$('hint').hidden=true;c.mood=c.cash?'rage':'';if(c.cash){add('me','ขอบคุณที่ใช้บริการ 555');add('','เดี๋ยว!! กลับมานะ เงินกู!!')}else add('sys','วางสาย');fx('flee')}
+$('run').onclick=$('p1').onclick=flee;
+function done(){
+  const c=G.c,win=G.st==='flee',v=win?c.cash:0;G.total+=v;G.res.push([c.n,v]);G.st='menu';G.n++;if(AU)AU.duck(0);const more=G.n<MARKS.length;let b=0;
+  if(!more)try{b=+localStorage.getItem('live-best')||0;localStorage.setItem('live-best',Math.max(b,G.total))}catch{}
+  const q=more?c.best:G.top;
+  if(more){const x=MARKS[G.n];$('mt').textContent=win?(v?`ต้ม${c.n}มาได้`:`วางสาย${c.n} กลับบ้านมือเปล่า`):'โป๊ะแตก! เงินหลุดมือ '+fmt(c.cash);$('ms').textContent=fmt(v);
+    $('mw').textContent=(win?'':`${c.why?'มันจับได้เพราะ: '+c.why:'มันไม่เชื่อคุณแล้ว'} `)+`เก็บรวม ${fmt(G.total)} เหยื่อต่อไป ${x.n} (${x.r}) มีเงินอยู่ ${fmt(x.wallet)}`;$('nextb').textContent='โทรหา'+x.n}
+  else{$('mt').textContent=(b&&G.total>b?'สถิติใหม่! ':'')+'จบงาน ต้มคนโกงมาได้รวม';$('ms').textContent=fmt(G.total);$('mw').textContent=G.res.map(r=>r[0]+' '+fmt(r[1])).join(' / ')+(b?` สถิติเดิม ${fmt(b)}`:'');$('nextb').textContent='เล่นใหม่'}
+  $('mq').hidden=$('mb').hidden=!q.v;$('mq').textContent='ประโยคที่ทำเงินสูงสุด '+fmt(q.v);$('mb').textContent=q.t;$('mid').hidden=false;
+}
+$('nextb').onclick=()=>G.n<MARKS.length?call():start();$('go').onclick=start;
+function tick(dt){
+  const c=G.c;if(!c)return;c.glad=Math.max(0,c.glad-dt);
+  if(c.ph==='decide'){c.dt+=dt;if(c.dt>=c.sh*.75){c.sh++;fx('heart');buzz(20)}}
+  if((G.st==='bust'||G.st==='flee')&&(G.et+=dt)>2.9)done();
+}
+function hud(){
+  const c=G.c;$('cash').textContent=fmt(c.cash);$('lab').textContent=G.total?'ในกอง (เก็บแล้ว '+fmt(G.total)+')':'ในกอง';
+  $('run').disabled=G.st!=='play'||!['idle','pick'].includes(c.ph);$('run').textContent=c.cash?'ชิ่ง!':'วางสาย';
+  $('trust').querySelector('i').style.width=c.trust+'%';$('marks').textContent='พิรุธ '+'■'.repeat(Math.min(3,c.marks))+'□'.repeat(Math.max(0,3-c.marks));face(c);
+}
+let now=0;
+function face(c){
+  const e=$('cv'),W=e.clientWidth,H=e.clientHeight,d=Math.min(devicePixelRatio||1,2);if(e.width!==Math.round(W*d)||e.height!==Math.round(H*d)){e.width=Math.round(W*d);e.height=Math.round(H*d)}
+  const g=e.getContext('2d');g.setTransform(d,0,0,d,0,0);
+  const think=c.ph==='decide',m=c.mood==='bust'?4:c.mood==='rage'?5:c.glad>0?0:c.marks>=2?2:c.trust<22||c.marks?1:0,t=now;
+  c.jolt=Math.max(0,c.jolt-.04);const sh=(c.jolt+(m===5?.8:0))*7;
+  g.fillStyle='#8c8c8c';g.fillRect(0,0,W,H);g.save();g.translate(W/2+Math.sin(t*60)*sh,H*.5+Math.cos(t*47)*sh);
+  const u=H/135;let z=1;if(think)z=1+Math.min(.35,c.dt*.1);if(m===4)z=1.2+Math.min(1,G.et*.9)*1.9;g.scale(u*z,u*z);if(m===4)g.translate(0,8);
+  g.fillStyle='#7e7e7e';g.fillRect(-120,-58,58,34);g.fillRect(62,-62,50,52);
+  const bob=m===0?Math.sin(t*2)*1.5:0,hx=think?0:m===1?Math.sin(t*1.2)*4:m===2?(Math.sin(t*1.6)>.2?9:-9):m===5?Math.sin(t*22)*5:0,big=c.x===8?1.25:1;
+  g.fillStyle='#4f4f4f';g.beginPath();g.moveTo(-38*big,62);g.quadraticCurveTo(-36*big,16,0,14);g.quadraticCurveTo(36*big,16,38*big,62);g.fill();
+  if(m===5||m===2&&!think){g.strokeStyle='#4f4f4f';g.lineWidth=11;g.lineCap='round';g.beginPath();if(m===5){g.moveTo(-28,30);g.lineTo(-46,-12+Math.sin(t*25)*6);g.moveTo(28,30);g.lineTo(46,-12+Math.cos(t*25)*6)}else{g.moveTo(28,34);g.lineTo(hx+25,-6)}g.stroke();if(m===2){g.fillStyle='#222';g.fillRect(hx+20,-22,8,20)}}
+  g.save();g.translate(hx,-9+bob+(think?4:0));g.fillStyle='#dedede';g.beginPath();g.ellipse(0,0,20*big,24,0,0,7);g.fill();
+  g.fillStyle='#333';if(c.x===1){g.beginPath();g.ellipse(0,-15,21,12,0,Math.PI,0);g.fill();g.fillRect(-25,-16,50,4)}else if(c.x===3){g.beginPath();g.ellipse(0,-15,21,12,0,Math.PI,0);g.fill();g.fillRect(-22,-15,6,28);g.fillRect(16,-15,6,28)}
+  const look=think?0:m>=4?0:m===0?Math.sin(t*.8)*2:hx*.3,ly=think?3+(c.dt>2.4?-5:0):0,eye=m===4?3.6:2.6,bl=m<3&&Math.sin(t*1.7)>.985?.15:1;
+  g.fillStyle='#111';if(c.x===8&&m<4){g.fillRect(-17,-7,14,9);g.fillRect(3,-7,14,9);g.fillRect(-4,-5,8,2)}else for(const x of[-8,8]){g.beginPath();g.ellipse(x+look,-2+ly,eye,eye*bl*(m===1||think?.65:1),0,0,7);g.fill()}
+  g.strokeStyle='#111';g.lineWidth=2.6;g.lineCap='round';const br=think?2:[0,3,4,5,6,-5][m];g.beginPath();g.moveTo(-13,-10-br*.3);g.lineTo(-4,-10+br*.7);g.moveTo(13,-10-br*.3);g.lineTo(4,-10+br*.7);g.stroke();
+  if(m===5){g.beginPath();g.ellipse(0,12,6,7,0,0,7);g.fill()}else{g.beginPath();g.moveTo(-6,11);g.quadraticCurveTo(0,think?11:[16,11,9,10,8][m],6,11);g.stroke()}
+  g.restore();
+  // ตอนตัดสินใจ: นิ้วลอยอยู่เหนือปุ่มโอน
+  if(think&&c.dt>.5){g.fillStyle='#222';g.fillRect(-24,30,48,30);g.fillStyle='#eee';g.fillRect(-21,33,42,24);g.fillStyle='#777';g.fillRect(-12,42,24,10);const fy=c.dt>1.3?36+Math.sin(t*6)*4:24;g.strokeStyle='#cfcfcf';g.lineWidth=8;g.beginPath();g.moveTo(40,58);g.lineTo(8,fy);g.stroke()}
+  g.restore();
+  g.save();g.translate(W/2,H*.5);g.scale(u,u);const f=m===5?Math.min(1,G.et*1.3):0;g.translate(f*175,-f*25+f*f*120);g.rotate(f*1.7);if(m!==4&&!think){g.fillStyle='#5e5e5e';g.fillRect(-90,48,180,50);g.fillStyle='#3a3a3a';g.fillRect(-82,26,34,24)}g.restore();
+}
+
+let prev=performance.now();
+const loop=n=>{const dt=Math.min(.05,(n-prev)/1000);prev=n;now+=dt;tick(dt);if(G.c&&['play','bust','flee'].includes(G.st))hud();requestAnimationFrame(loop)};requestAnimationFrame(loop);
+window.GAME=G;
+}
+</script>
+</body></html>
